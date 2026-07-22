@@ -1,0 +1,259 @@
+<% content_for :title, "TotalLook Engine — Mission Control" %>
+
+<div class="page-head">
+  <div class="page-head-row">
+    <div>
+      <div class="kicker">Mission Control</div>
+      <h1 class="display">Size is a measurement.<br /><em>Colour is a certainty.</em></h1>
+    </div>
+    <p class="deck">
+      Multi-tenant agentic engine: YouCam facial colour analysis, deterministic
+      inclusivity filtering and hyper-realistic virtual try-on, served over the A2A protocol.
+    </p>
+  </div>
+</div>
+
+<% if @current_account %>
+  <!-- ══════════════════════════════════ ACTIVE BRAND ══════════════════════════════════ -->
+  <div class="brand-strip">
+    <div>
+      <span class="label">Active brand</span>
+      <form action="<%= root_path %>" method="get">
+        <select name="account_id" class="select-editorial" onchange="this.form.submit()" aria-label="Select brand">
+          <% @accounts.each do |acc| %>
+            <option value="<%= acc.id %>" <%= "selected" if acc == @current_account %>><%= acc.name %></option>
+          <% end %>
+        </select>
+      </form>
+    </div>
+
+    <div>
+      <span class="label">Plan</span>
+      <span class="key-chip"><%= @current_account.plan %></span>
+    </div>
+
+    <div>
+      <span class="label">A2A key · X-A2A-Key</span>
+      <span class="key-chip"><%= @current_account.a2a_key %></span>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════ METRICS ══════════════════════════════════ -->
+  <div class="metrics">
+    <div class="metric">
+      <div class="label">Catalog</div>
+      <div class="value"><%= @garments_count %></div>
+      <div class="note">garments with size chart and colour</div>
+    </div>
+    <div class="metric">
+      <div class="label">Consumers</div>
+      <div class="value"><%= @consumers_count %></div>
+      <div class="note">profiles with real measurements</div>
+    </div>
+    <div class="metric">
+      <div class="label">Looks delivered</div>
+      <div class="value"><%= @recommendations_count %></div>
+      <div class="note">Total Look recommendations</div>
+    </div>
+    <div class="metric">
+      <div class="label">Stylist review</div>
+      <div class="value <%= "is-alert" if @pending_suggestions.any? %>"><%= @pending_suggestions.size %></div>
+      <div class="note">
+        <% if @avg_fit_confidence %>
+          avg fit <%= (@avg_fit_confidence * 100).round %>%
+        <% else %>
+          no pending escalations
+        <% end %>
+      </div>
+    </div>
+  </div>
+
+  <div class="stack">
+
+    <!-- ══════════════════════════════════ LOOKS ══════════════════════════════════ -->
+    <section>
+      <div class="section-head">
+        <span class="idx"><%= idx(1) %></span>
+        <h2>Latest looks delivered</h2>
+        <span class="aside"><%= @recommendations.size %> of <%= @recommendations_count %></span>
+      </div>
+
+      <% if @recommendations.empty? %>
+        <div class="empty">
+          No looks delivered yet.<br />
+          Invoke the protocol with <code>ruby demo/demo_a2a_flow.rb</code>
+        </div>
+      <% else %>
+        <% @recommendations.each do |rec| %>
+          <% vto = rec.vto_result %>
+          <% fit = vto&.fit_confidence %>
+          <article class="look">
+            <div class="look-figure">
+              <div class="ph"><%= vto ? "VTO unavailable" : "No try-on" %></div>
+              <% if vto&.try_on_image_url.present? %>
+                <img src="<%= vto.try_on_image_url %>" alt="Virtual try-on of <%= rec.garment&.name %>"
+                     loading="lazy" onerror="this.closest('.look-figure')?.classList.add('img-failed'); this.remove()" />
+                <span class="stamp">VTO</span>
+              <% elsif rec.garment&.image_url.present? %>
+                <img src="<%= rec.garment.image_url %>" alt="<%= rec.garment.name %>"
+                     loading="lazy" onerror="this.closest('.look-figure')?.classList.add('img-failed'); this.remove()" />
+                <span class="stamp">Catalog</span>
+              <% end %>
+            </div>
+
+            <div>
+              <div class="row-between">
+                <div>
+                  <h3 class="look-title"><%= rec.garment&.name %></h3>
+                  <div class="look-sku">
+                    <%= rec.garment&.sku %> · <%= rec.consumer&.external_ref %> ·
+                    <%= rec.created_at.strftime("%d %b · %H:%M") %>
+                  </div>
+                </div>
+                <span class="badge <%= status_badge_class(rec.status) %>"><%= status_label(rec.status) %></span>
+              </div>
+
+              <div class="swatches">
+                <% if rec.garment&.primary_color_hex.present? %>
+                  <div class="swatch">
+                    <span class="chipcolor" style="background: <%= rec.garment.primary_color_hex %>;"></span>
+                    <span class="meta"><b>Garment</b><%= rec.garment.primary_color_hex %></span>
+                  </div>
+                <% end %>
+                <% if rec.skin_profile %>
+                  <div class="swatch">
+                    <span class="chipcolor" style="background: <%= undertone_hex(rec.skin_profile.undertone) %>;"></span>
+                    <span class="meta"><b>Undertone</b><%= rec.skin_profile.undertone %></span>
+                  </div>
+                  <div class="swatch">
+                    <span class="chipcolor" style="background: <%= palette_hex(rec.skin_profile.seasonal_palette) %>;"></span>
+                    <span class="meta"><b>Palette</b><%= rec.skin_profile.seasonal_palette %></span>
+                  </div>
+                <% end %>
+              </div>
+
+              <% if rec.rationale.present? %>
+                <p class="look-rationale"><%= rec.rationale %></p>
+              <% end %>
+            </div>
+
+            <div class="fit <%= "is-low" if fit && fit < 0.8 %>">
+              <% if fit %>
+                <div class="num"><%= (fit * 100).round %></div>
+                <div class="lbl">Fit confidence</div>
+                <div class="bar"><span style="width: <%= (fit * 100).round %>%;"></span></div>
+              <% else %>
+                <div class="lbl">No VTO</div>
+              <% end %>
+            </div>
+          </article>
+        <% end %>
+      <% end %>
+    </section>
+
+    <!-- ══════════════════════════════════ HITL + MEMORY ══════════════════════════════════ -->
+    <div class="grid-2-wide">
+      <section>
+        <div class="section-head">
+          <span class="idx"><%= idx(2) %></span>
+          <h2>Stylist's desk</h2>
+          <span class="aside">
+            <% if @pending_suggestions.any? %><%= @pending_suggestions.size %> pending<% else %>All clear<% end %>
+          </span>
+        </div>
+
+        <% if @pending_suggestions.empty? %>
+          <div class="empty">No look needs human judgement right now.</div>
+        <% else %>
+          <% @pending_suggestions.each do |sug| %>
+            <div class="item-row">
+              <div class="row-between" style="align-items: flex-start;">
+                <div style="font-weight: 600;"><%= sug.title %></div>
+                <span class="badge <%= status_badge_class(sug.priority) %>"><%= sug.priority %></span>
+              </div>
+              <p style="font-size: 0.88rem; color: var(--ink-3); margin: 0.45rem 0 0.5rem; line-height: 1.55;">
+                <%= sug.description %>
+              </p>
+              <% if sug.payload["fit_confidence"].present? %>
+                <div class="conf">
+                  <span>FIT <%= (sug.payload["fit_confidence"].to_f * 100).round %>%</span>
+                  <span class="track"><span style="width: <%= (sug.payload["fit_confidence"].to_f * 100).round %>%;"></span></span>
+                  <span><%= sug.payload["sku"] %></span>
+                </div>
+              <% end %>
+              <div class="btn-row" style="margin-top: 0.85rem;">
+                <%= button_to approve_stylist_review_path(sug.id), method: :post, class: "btn btn-success" do %>
+                  Approve look
+                <% end %>
+                <%= button_to reject_stylist_review_path(sug.id), method: :post, class: "btn btn-danger" do %>
+                  Reject
+                <% end %>
+              </div>
+            </div>
+          <% end %>
+        <% end %>
+      </section>
+
+      <section>
+        <div class="section-head">
+          <span class="idx"><%= idx(3) %></span>
+          <h2>Brand memory</h2>
+          <span class="aside">pgvector</span>
+        </div>
+
+        <% if @brand_memories.empty? %>
+          <div class="empty">This brand has not learned anything yet.</div>
+        <% else %>
+          <% @brand_memories.each do |mem| %>
+            <div class="memory">
+              <div class="head">
+                <span class="badge <%= mem.memory_type == "pattern" ? "badge-purple" : "badge-muted" %>"><%= mem.memory_type %></span>
+                <span class="ts"><%= mem.created_at.strftime("%d %b · %H:%M") %></span>
+              </div>
+              <div class="body"><%= truncate(mem.content, length: 190) %></div>
+              <div class="conf" style="margin-top: 0.5rem;">
+                <span class="track"><span style="width: <%= (mem.confidence * 100).round %>%;"></span></span>
+                <span><%= (mem.confidence * 100).round %>% confidence</span>
+              </div>
+            </div>
+          <% end %>
+        <% end %>
+      </section>
+    </div>
+
+    <!-- ══════════════════════════════════ CATALOG ══════════════════════════════════ -->
+    <section>
+      <div class="section-head">
+        <span class="idx"><%= idx(4) %></span>
+        <h2>Eligible catalog</h2>
+        <span class="aside"><%= @current_account.name %></span>
+      </div>
+
+      <% if @garments.empty? %>
+        <div class="empty">No garments loaded. Run <code>rails db:seed</code>.</div>
+      <% else %>
+        <div class="catalog">
+          <% @garments.each do |g| %>
+            <div class="garment-card">
+              <figure>
+                <% if g.image_url.present? %>
+                  <img src="<%= g.image_url %>" alt="<%= g.name %>" loading="lazy" onerror="this.closest('.look-figure')?.classList.add('img-failed'); this.remove()" />
+                <% end %>
+                <% if g.adaptive_friendly %>
+                  <span class="adaptive">Adaptive</span>
+                <% end %>
+                <span class="colorbar" style="background: <%= g.primary_color_hex %>;"></span>
+              </figure>
+              <div class="nm"><%= g.name %></div>
+              <div class="sk"><%= g.sku %> · <%= g.category %></div>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    </section>
+  </div>
+<% else %>
+  <div class="empty">
+    No brands registered. Run <code>rails db:seed</code> to load Zara Chic and Velvet &amp; Co.
+  </div>
+<% end %>

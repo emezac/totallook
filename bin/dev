@@ -1,0 +1,33 @@
+#!/usr/bin/env ruby
+
+require "socket"
+require "uri"
+
+# macOS locale sanitization
+ENV["LANG"] = "en_US.UTF-8"
+ENV["LC_ALL"] = "en_US.UTF-8"
+
+redis_uri = URI(ENV.fetch("REDIS_URL", "redis://127.0.0.1:6379/1"))
+host = redis_uri.host || "127.0.0.1"
+port = redis_uri.port || 6379
+
+def redis_alive?(host, port)
+  socket = Socket.tcp(host, port, connect_timeout: 1)
+  socket.close
+  true
+rescue StandardError
+  false
+end
+
+unless redis_alive?(host, port)
+  warn "Redis is not running on #{host}:#{port}. Attempting to start local redis-server..."
+  system("redis-server --daemonize yes")
+  sleep 1.5
+
+  unless redis_alive?(host, port)
+    warn "Could not start Redis automatically. Please start Redis manually (e.g., redis-server or brew services start redis) and retry."
+    exit 1
+  end
+end
+
+exec "bundle", "exec", "foreman", "start", "-f", "Procfile.dev"

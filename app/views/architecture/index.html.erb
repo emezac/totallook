@@ -1,0 +1,580 @@
+<% content_for :title, "TotalLook Engine — Architecture" %>
+
+<div class="page-head">
+  <div class="page-head-row">
+    <div>
+      <div class="kicker">Reference architecture</div>
+      <h1 class="display">Two photos in.<br /><em>One justified look out.</em></h1>
+    </div>
+    <p class="deck">
+      The full path through the system: from the retailer's A2A call to the virtual try-on
+      image and its biological rationale, showing exactly where the LLM is involved, where it
+      is never involved, and where human judgement takes over.
+    </p>
+  </div>
+</div>
+
+<div class="ledger">
+  <div class="cell">
+    <div class="v"><%= @agents_count %></div>
+    <div class="k">Agents</div>
+  </div>
+  <div class="cell">
+    <div class="v">2</div>
+    <div class="k">LLM calls</div>
+  </div>
+  <div class="cell">
+    <div class="v">3</div>
+    <div class="k">YouCam endpoints</div>
+  </div>
+  <div class="cell">
+    <div class="v"><%= @accounts_count %></div>
+    <div class="k">Active tenants</div>
+  </div>
+  <div class="cell">
+    <div class="v"><%= @memories_count %></div>
+    <div class="k">1536d memories</div>
+  </div>
+</div>
+
+<div class="arch-nav">
+  <a href="#diagram">Diagram</a>
+  <a href="#sequence">Sequence</a>
+  <a href="#contract">A2A contract</a>
+  <a href="#decisions">Decisions</a>
+  <a href="#data">Data</a>
+</div>
+
+<div class="stack">
+  <!-- ══════════════════════════════════ DIAGRAM ══════════════════════════════════ -->
+  <section id="diagram">
+    <div class="section-head">
+      <span class="idx"><%= idx(1) %></span>
+      <h2>System diagram</h2>
+      <span class="aside">Primary path runs left to right</span>
+    </div>
+
+    <div class="diagram-shell">
+      <svg id="totallookArchitecture" viewBox="0 0 1642 808" role="img"
+           aria-labelledby="archTitle archDesc">
+        <title id="archTitle">TotalLook engine architecture</title>
+        <desc id="archDesc">
+          Flow from the external retailer through the A2A controller into the coordinator
+          agent, which runs skin diagnosis, inclusivity filtering, LLM garment selection,
+          virtual try-on and rationale in sequence, escalating to a human stylist when
+          needed; supported by the YouCam API, the LLM client, PostgreSQL with pgvector,
+          the memory consolidation job and the stylist's desk.
+        </desc>
+
+        <defs>
+          <marker id="arrowInk" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0L10 5L0 10Z" fill="#101011" />
+          </marker>
+          <marker id="arrowAccent" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0L10 5L0 10Z" fill="#b6432c" />
+          </marker>
+          <marker id="arrowMuted" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 0L10 5L0 10Z" fill="#8e8b84" />
+          </marker>
+
+          <style>
+            .dg-lane      { fill: #efeae1; stroke: #101011; stroke-width: 1.4; }
+            .dg-lane-title{ fill: #8e8b84; font-family: 'JetBrains Mono', monospace;
+                            font-size: 11px; font-weight: 500; letter-spacing: 2.4px; }
+            .dg-node      { fill: #fbfaf7; stroke: rgba(16,16,17,.28); stroke-width: 1.2; }
+            .dg-node-key  { fill: #101011; stroke: #101011; }
+            .dg-tab       { stroke: none; }
+            .dg-title     { fill: #101011; font-family: 'Inter', sans-serif;
+                            font-size: 15px; font-weight: 600; }
+            .dg-title-inv { fill: #f4f1ea; font-family: 'Inter', sans-serif;
+                            font-size: 15px; font-weight: 600; }
+            .dg-sub       { fill: #6b6b73; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; }
+            .dg-sub-inv   { fill: rgba(244,241,234,.72); font-family: 'JetBrains Mono', monospace; font-size: 10.5px; }
+            .dg-step      { fill: #b6432c; font-family: 'JetBrains Mono', monospace;
+                            font-size: 10px; font-weight: 500; letter-spacing: 1.6px; }
+            .dg-chip      { fill: #efeae1; stroke: rgba(16,16,17,.18); }
+            .dg-chip-inv  { fill: rgba(244,241,234,.12); stroke: rgba(244,241,234,.3); }
+            .dg-chip-text { fill: #34343a; font-family: 'JetBrains Mono', monospace;
+                            font-size: 9px; letter-spacing: .6px; }
+            .dg-chip-text-inv { fill: #f4f1ea; font-family: 'JetBrains Mono', monospace;
+                            font-size: 9px; letter-spacing: .6px; }
+            .dg-flow      { fill: none; stroke: #101011; stroke-width: 2.1;
+                            marker-end: url(#arrowInk); }
+            .dg-return    { fill: none; stroke: #b6432c; stroke-width: 1.8;
+                            stroke-dasharray: 8 5; marker-end: url(#arrowAccent); }
+            .dg-support   { fill: none; stroke: #8e8b84; stroke-width: 1.3;
+                            stroke-dasharray: 4 5; marker-end: url(#arrowMuted); }
+            .dg-label     { fill: #6b6b73; font-family: 'JetBrains Mono', monospace;
+                            font-size: 9.5px; letter-spacing: .4px; }
+            .dg-label-accent { fill: #b6432c; font-family: 'JetBrains Mono', monospace;
+                            font-size: 9.5px; font-weight: 500; letter-spacing: .4px; }
+          </style>
+        </defs>
+
+        <!-- ─────────────── LANES ─────────────── -->
+        <rect class="dg-lane" x="24" y="28" width="1594" height="478" rx="4" />
+        <text class="dg-lane-title" x="48" y="58">PRIMARY PATH · A2A REQUEST → DELIVERED LOOK</text>
+
+        <rect class="dg-lane" x="24" y="530" width="1594" height="250" rx="4" />
+        <text class="dg-lane-title" x="48" y="560">EXTERNAL SERVICES · DURABLE STATE · HUMAN JUDGEMENT</text>
+
+        <!-- ─────────────── ENTRY ─────────────── -->
+        <g aria-label="External retailer">
+          <rect class="dg-node" x="44" y="170" width="196" height="150" rx="4" />
+          <rect class="dg-tab" x="44" y="170" width="196" height="3" fill="#6b6b73" />
+          <text class="dg-title" x="64" y="204">Retailer / Agent</text>
+          <text class="dg-sub" x="64" y="226">External B2B system</text>
+          <rect class="dg-chip" x="64" y="240" width="86" height="21" rx="3" />
+          <text class="dg-chip-text" x="74" y="255">selfie_url</text>
+          <rect class="dg-chip" x="64" y="268" width="122" height="21" rx="3" />
+          <text class="dg-chip-text" x="74" y="283">body_photo_url</text>
+          <text class="dg-sub" x="64" y="308">consumer_ref</text>
+        </g>
+
+        <!-- ─────────────── CONTROLLER ─────────────── -->
+        <g aria-label="A2A controller">
+          <rect class="dg-node" x="282" y="120" width="224" height="118" rx="4" />
+          <rect class="dg-tab" x="282" y="120" width="224" height="3" fill="#101011" />
+          <text class="dg-title" x="302" y="154">A2AController</text>
+          <text class="dg-sub" x="302" y="176">authenticate_a2a_key!</text>
+          <text class="dg-sub" x="302" y="194">Resolves the tenant</text>
+          <rect class="dg-chip" x="302" y="206" width="104" height="21" rx="3" />
+          <text class="dg-chip-text" x="312" y="221">X-A2A-Key</text>
+        </g>
+
+        <g aria-label="Consumer resolution">
+          <rect class="dg-node" x="282" y="264" width="224" height="118" rx="4" />
+          <rect class="dg-tab" x="282" y="264" width="224" height="3" fill="#6b6b73" />
+          <text class="dg-title" x="302" y="298">Consumer</text>
+          <text class="dg-sub" x="302" y="320">find_or_create by external_ref</text>
+          <text class="dg-sub" x="302" y="338">Measurements + adaptive_needs</text>
+          <text class="dg-sub" x="302" y="356">Fit preference</text>
+        </g>
+
+        <!-- ─────────────── COORDINATOR ─────────────── -->
+        <g aria-label="Coordinator agent">
+          <rect class="dg-node dg-node-key" x="548" y="120" width="228" height="262" rx="4" />
+          <text class="dg-title-inv" x="568" y="154">TotalLook</text>
+          <text class="dg-title-inv" x="568" y="174">CoordinatorAgent</text>
+          <text class="dg-sub-inv" x="568" y="200">Orchestrates the six steps</text>
+          <text class="dg-sub-inv" x="568" y="218">in strict sequence</text>
+          <text class="dg-sub-inv" x="568" y="244">Persists the recommendation</text>
+          <text class="dg-sub-inv" x="568" y="262">and decides escalation</text>
+          <rect class="dg-chip-inv" x="568" y="282" width="112" height="22" rx="3" />
+          <text class="dg-chip-text-inv" x="578" y="297">recall! k=5</text>
+          <rect class="dg-chip-inv" x="568" y="312" width="140" height="22" rx="3" />
+          <text class="dg-chip-text-inv" x="578" y="327">NoEligibleGarments</text>
+          <text class="dg-sub-inv" x="568" y="358">→ 422 if the filter empties</text>
+        </g>
+
+        <!-- ─────────────── STEP 01 · SKIN ─────────────── -->
+        <g aria-label="Skin diagnostic agent">
+          <rect class="dg-node" x="818" y="96" width="232" height="124" rx="4" />
+          <rect class="dg-tab" x="818" y="96" width="232" height="3" fill="#e3a86b" />
+          <text class="dg-step" x="838" y="120">01 · DIAGNOSIS</text>
+          <text class="dg-title" x="838" y="144">SkinDiagnosticAgent</text>
+          <text class="dg-sub" x="838" y="166">Measured hex → CIELAB → ITA</text>
+          <text class="dg-sub" x="838" y="184">Undertone · seasonal palette</text>
+          <text class="dg-sub" x="838" y="202">Persists SkinProfile</text>
+        </g>
+
+        <!-- ─────────────── STEP 02 · FILTER ─────────────── -->
+        <g aria-label="Inclusivity filter">
+          <rect class="dg-node" x="818" y="258" width="232" height="124" rx="4" />
+          <rect class="dg-tab" x="818" y="258" width="232" height="3" fill="#2f6b4f" />
+          <text class="dg-step" x="838" y="282">02 · FILTER</text>
+          <text class="dg-title" x="838" y="306">InclusivityGuardAgent</text>
+          <text class="dg-sub" x="838" y="328">Real measurements vs size_chart</text>
+          <text class="dg-sub" x="838" y="346">adaptive_friendly enforced</text>
+          <rect class="dg-chip" x="838" y="356" width="76" height="20" rx="3" />
+          <text class="dg-chip-text" x="848" y="370">NO LLM</text>
+        </g>
+
+        <!-- ─────────────── STEP 03 · SELECTION ─────────────── -->
+        <g aria-label="LLM garment selection">
+          <rect class="dg-node" x="1092" y="96" width="232" height="124" rx="4" />
+          <rect class="dg-tab" x="1092" y="96" width="232" height="3" fill="#b6432c" />
+          <text class="dg-step" x="1112" y="120">03 · REASONING</text>
+          <text class="dg-title" x="1112" y="144">select_garment</text>
+          <text class="dg-sub" x="1112" y="166">Colour profile + precedents</text>
+          <text class="dg-sub" x="1112" y="184">Returns a single SKU</text>
+          <rect class="dg-chip" x="1112" y="192" width="140" height="20" rx="3" />
+          <text class="dg-chip-text" x="1122" y="206">FALLBACK: first</text>
+        </g>
+
+        <!-- ─────────────── STEP 04 · VTO ─────────────── -->
+        <g aria-label="Virtual try-on">
+          <rect class="dg-node" x="1092" y="258" width="232" height="124" rx="4" />
+          <rect class="dg-tab" x="1092" y="258" width="232" height="3" fill="#b6432c" />
+          <text class="dg-step" x="1112" y="282">04 · TRY-ON</text>
+          <text class="dg-title" x="1112" y="306">StylingVTOAgent</text>
+          <text class="dg-sub" x="1112" y="328">Hyper-realistic try-on</text>
+          <text class="dg-sub" x="1112" y="346">Persists VTOResult</text>
+          <rect class="dg-chip" x="1112" y="356" width="128" height="20" rx="3" />
+          <text class="dg-chip-text" x="1122" y="370">fit_confidence</text>
+        </g>
+
+        <!-- ─────────────── STEP 05 · RATIONALE ─────────────── -->
+        <g aria-label="Natural language rationale">
+          <rect class="dg-node" x="1366" y="96" width="232" height="124" rx="4" />
+          <rect class="dg-tab" x="1366" y="96" width="232" height="3" fill="#b6432c" />
+          <text class="dg-step" x="1386" y="120">05 · RATIONALE</text>
+          <text class="dg-title" x="1386" y="144">build_rationale</text>
+          <text class="dg-sub" x="1386" y="166">Two sentences on why</text>
+          <text class="dg-sub" x="1386" y="184">that colour flatters</text>
+          <rect class="dg-chip" x="1386" y="192" width="152" height="20" rx="3" />
+          <text class="dg-chip-text" x="1396" y="206">FALLBACK: template</text>
+        </g>
+
+        <!-- ─────────────── STEP 06 · DELIVERY ─────────────── -->
+        <g aria-label="Delivery and escalation">
+          <rect class="dg-node" x="1366" y="258" width="232" height="124" rx="4" />
+          <rect class="dg-tab" x="1366" y="258" width="232" height="3" fill="#9a6b16" />
+          <text class="dg-step" x="1386" y="282">06 · DELIVERY</text>
+          <text class="dg-title" x="1386" y="306">TotalLookRecommendation</text>
+          <text class="dg-sub" x="1386" y="328">delivered · pending_hitl</text>
+          <text class="dg-sub" x="1386" y="346">Escalates if fit &lt; 0.8</text>
+          <text class="dg-sub" x="1386" y="364">or if outerwear_luxury</text>
+        </g>
+
+        <!-- ─────────────── PRIMARY FLOW ─────────────── -->
+        <path class="dg-flow" d="M240 220H282" />
+        <text class="dg-label" x="244" y="212">POST</text>
+
+        <path class="dg-flow" d="M394 238V264" />
+        <path class="dg-flow" d="M506 179H548" />
+        <text class="dg-label" x="510" y="171">invoke</text>
+        <path class="dg-flow" d="M506 323H548" />
+        <text class="dg-label" x="510" y="315">consumer</text>
+
+        <path class="dg-flow" d="M776 158H818" />
+        <path class="dg-flow" d="M934 220V258" />
+        <path class="dg-flow" d="M1050 320H1071V158H1092" />
+        <path class="dg-flow" d="M1208 220V258" />
+        <path class="dg-flow" d="M1324 320H1345V158H1366" />
+        <path class="dg-flow" d="M1482 220V258" />
+
+        <!-- ─────────────── RESPONSE ─────────────── -->
+        <path class="dg-return" d="M1482 382V466H142V320" />
+        <rect x="634" y="447" width="372" height="20" fill="#efeae1" />
+        <text class="dg-label-accent" x="640" y="461">JSON RESPONSE · garment · vto_image_url · rationale · status</text>
+
+        <!-- ─────────────── SUPPORT ─────────────── -->
+        <g aria-label="YouCam API">
+          <rect class="dg-node" x="76" y="600" width="256" height="160" rx="4" />
+          <rect class="dg-tab" x="76" y="600" width="256" height="3" fill="#e3a86b" />
+          <text class="dg-title" x="96" y="634">YouCam S2S · PerfectCorp</text>
+          <text class="dg-sub" x="96" y="658">v2.0/task/skin-tone-analysis</text>
+          <text class="dg-sub" x="96" y="676">v2.0/task/skin-analysis</text>
+          <text class="dg-sub" x="96" y="694">v2.0/task/cloth-v3</text>
+          <text class="dg-sub" x="96" y="718">File API upload · poll 2s × 30</text>
+          <rect class="dg-chip" x="96" y="730" width="94" height="20" rx="3" />
+          <text class="dg-chip-text" x="106" y="744">MODE: <%= @youcam_mode %></text>
+        </g>
+
+        <g aria-label="LLM client">
+          <rect class="dg-node" x="382" y="600" width="242" height="160" rx="4" />
+          <rect class="dg-tab" x="382" y="600" width="242" height="3" fill="#b6432c" />
+          <text class="dg-title" x="402" y="634">ruby_llm · agentkit</text>
+          <text class="dg-sub" x="402" y="658">:default → selection</text>
+          <text class="dg-sub" x="402" y="676">:fast → rationale</text>
+          <text class="dg-sub" x="402" y="700">Records tokens, cost</text>
+          <text class="dg-sub" x="402" y="718">and duration per call</text>
+          <rect class="dg-chip" x="402" y="730" width="152" height="20" rx="3" />
+          <text class="dg-chip-text" x="412" y="744">NEVER BLOCKING</text>
+        </g>
+
+        <g aria-label="Database">
+          <rect class="dg-node" x="674" y="600" width="278" height="160" rx="4" />
+          <rect class="dg-tab" x="674" y="600" width="278" height="3" fill="#101011" />
+          <text class="dg-title" x="694" y="634">PostgreSQL + pgvector</text>
+          <text class="dg-sub" x="694" y="658">SkinProfile · VTOResult</text>
+          <text class="dg-sub" x="694" y="676">TotalLookRecommendation</text>
+          <text class="dg-sub" x="694" y="700">agentkit_memories · ivfflat</text>
+          <text class="dg-sub" x="694" y="718">Per-tenant isolation</text>
+          <rect class="dg-chip" x="694" y="730" width="132" height="20" rx="3" />
+          <text class="dg-chip-text" x="704" y="744">EMBEDDING 1536d</text>
+        </g>
+
+        <g aria-label="Memory consolidation">
+          <rect class="dg-node" x="1002" y="600" width="252" height="160" rx="4" />
+          <rect class="dg-tab" x="1002" y="600" width="252" height="3" fill="#6b6b73" />
+          <text class="dg-title" x="1022" y="634">StyleDreamingJob</text>
+          <text class="dg-sub" x="1022" y="658">Recurring Sidekiq job</text>
+          <text class="dg-sub" x="1022" y="676">Reads 7 days of observations</text>
+          <text class="dg-sub" x="1022" y="700">Synthesises brand patterns</text>
+          <rect class="dg-chip" x="1022" y="712" width="146" height="20" rx="3" />
+          <text class="dg-chip-text" x="1032" y="726">type: pattern · 0.90</text>
+          <text class="dg-sub" x="1022" y="750">The brand learns on its own</text>
+        </g>
+
+        <g aria-label="Stylist desk">
+          <rect class="dg-node" x="1304" y="600" width="294" height="160" rx="4" />
+          <rect class="dg-tab" x="1304" y="600" width="294" height="3" fill="#9a6b16" />
+          <text class="dg-title" x="1324" y="634">Stylist's desk · HITL</text>
+          <text class="dg-sub" x="1324" y="658">agentkit_agent_suggestions</text>
+          <text class="dg-sub" x="1324" y="682">approve → delivered</text>
+          <text class="dg-sub" x="1324" y="700">reject → rejected</text>
+          <text class="dg-sub" x="1324" y="718">override → garment replaced</text>
+          <rect class="dg-chip" x="1324" y="730" width="160" height="20" rx="3" />
+          <text class="dg-chip-text" x="1334" y="744">PRIORITY FROM FIT</text>
+        </g>
+
+        <!-- ─────────────── DEPENDENCIES ─────────────── -->
+        <path class="dg-support" d="M204 600V430H794V158H818" />
+        <text class="dg-label" x="214" y="424">colour analysis</text>
+        <path class="dg-support" d="M204 600V446H1208V382" />
+        <text class="dg-label" x="1000" y="440">virtual try-on</text>
+        <path class="dg-support" d="M503 600V490H662V382" />
+        <text class="dg-label" x="514" y="484">2 calls</text>
+        <path class="dg-support" d="M813 600V496H720V382" />
+        <text class="dg-label" x="726" y="490">memorise · recall</text>
+        <path class="dg-support" d="M1002 680H952" />
+        <path class="dg-support" d="M1451 600V500H1482V382" />
+        <text class="dg-label" x="1360" y="494">escalation</text>
+      </svg>
+    </div>
+
+    <p class="diagram-hint">Scroll horizontally to inspect the full system →</p>
+
+    <div class="diagram-legend" aria-label="Diagram legend">
+      <span><i class="is-flow"></i>Primary flow</span>
+      <span><i class="is-return"></i>Response to client</span>
+      <span><i class="is-support"></i>Supporting dependency</span>
+      <span><i class="is-nollm"></i>Deterministic stage</span>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════ SEQUENCE ══════════════════════════════════ -->
+  <section id="sequence">
+    <div class="section-head">
+      <span class="idx"><%= idx(2) %></span>
+      <h2>Six stages, not one opaque call</h2>
+      <span class="aside">TotalLookCoordinatorAgent#call</span>
+    </div>
+
+    <div class="pipeline">
+      <div class="step" style="--step-color: #e3a86b;">
+        <div class="n">01 · Diagnosis</div>
+        <div class="t">Skin Diagnostic</div>
+        <div class="s">Two YouCam calls. The engine returns measured hex colours; CIELAB + ITA turn them into undertone and seasonal palette.</div>
+        <span class="tag">YouCam Skin AI</span>
+      </div>
+      <div class="step" style="--step-color: var(--ok);">
+        <div class="n">02 · Filter</div>
+        <div class="t">Inclusivity Guard</div>
+        <div class="s">Compares the real bust measurement against each garment size_chart and enforces adaptive_friendly when the consumer needs it.</div>
+        <span class="tag">No LLM</span>
+      </div>
+      <div class="step" style="--step-color: var(--accent);">
+        <div class="n">03 · Reasoning</div>
+        <div class="t">select_garment</div>
+        <div class="s">The LLM combines colour analysis, precedents recalled from vector memory and the eligible catalog. It returns one SKU.</div>
+        <span class="tag">model :default</span>
+      </div>
+      <div class="step" style="--step-color: var(--accent);">
+        <div class="n">04 · Try-on</div>
+        <div class="t">Styling VTO</div>
+        <div class="s">AI Clothes try-on over the full-body photo. Public URLs go straight to the engine, no upload round trip.</div>
+        <span class="tag">AI Clothes</span>
+      </div>
+      <div class="step" style="--step-color: var(--accent);">
+        <div class="n">05 · Rationale</div>
+        <div class="t">build_rationale</div>
+        <div class="s">A two-sentence explanation of why that colour flatters that undertone. This is what removes purchase friction.</div>
+        <span class="tag">model :fast</span>
+      </div>
+      <div class="step" style="--step-color: var(--warn);">
+        <div class="n">06 · Delivery</div>
+        <div class="t">Recommendation</div>
+        <div class="s">Persisted and delivered. If the fit is doubtful or the garment is luxury outerwear, it goes to the stylist's desk.</div>
+        <span class="tag">Human in the loop</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════ CONTRACT ══════════════════════════════════ -->
+  <section id="contract">
+    <div class="section-head">
+      <span class="idx"><%= idx(3) %></span>
+      <h2>A2A contract</h2>
+      <span class="aside">Agent-to-Agent · v1.0</span>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <div class="endpoint">
+          <span class="verb">POST</span>
+          <code>/api/v1/a2a/agent_cards</code>
+        </div>
+        <p class="endpoint-note">Catalog of agents available to the authenticated account.</p>
+
+        <div class="endpoint">
+          <span class="verb">POST</span>
+          <code>/api/v1/a2a/invoke</code>
+        </div>
+        <p class="endpoint-note">Runs the full flow. Returns <code>422</code> if no garment passes the inclusivity filter.</p>
+
+        <table class="spec-table">
+          <thead>
+            <tr><th>Status</th><th>Meaning</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="badge badge-green">delivered</span></td><td>Delivered straight to the client</td></tr>
+            <tr><td><span class="badge badge-yellow">pending_hitl</span></td><td>Waiting on stylist judgement</td></tr>
+            <tr><td><span class="badge badge-purple">delivered_overridden</span></td><td>The stylist replaced the garment</td></tr>
+            <tr><td><span class="badge badge-red">rejected</span></td><td>Discarded by the stylist</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <div class="code-block">
+          <div class="code-head">Request</div>
+<pre>curl -X POST http://localhost:3000/api/v1/a2a/invoke \
+  -H "Content-Type: application/json" \
+  -H "X-A2A-Key: key_zara_demo_123" \
+  -d '{
+    "consumer_ref": "client_sofia_101",
+    "selfie_url": "https://cdn.tienda.com/selfie.jpg",
+    "body_photo_url": "https://cdn.tienda.com/cuerpo.jpg"
+  }'</pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-head">Response</div>
+<pre>{
+  "status": "delivered",
+  "garment": {
+    "sku": "ZARA-DRS-01",
+    "name": "Coral Summer Dress",
+    "primary_color_hex": "#FF7F50",
+    "image_url": "https://…"
+  },
+  "vto_image_url": "https://yce-cdn.perfectcorp.com/…",
+  "rationale": "The coral dress brings out your warm undertone…"
+}</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════ DECISIONS ══════════════════════════════════ -->
+  <section id="decisions">
+    <div class="section-head">
+      <span class="idx"><%= idx(4) %></span>
+      <h2>Design decisions</h2>
+      <span class="aside">Why the system is built this way</span>
+    </div>
+
+    <div class="decisions">
+      <div class="decision">
+        <div class="d-tag">Inclusivity</div>
+        <h3>The filter does not think, it measures</h3>
+        <p>
+          <code>InclusivityGuardAgent</code> is the only agent without an LLM, and that is
+          deliberate: eligibility by size and adaptive need cannot depend on a probabilistic
+          model. It compares the real body measurement against the <code>size_chart</code>,
+          never the nominal size label.
+        </p>
+      </div>
+
+      <div class="decision">
+        <div class="d-tag">Resilience</div>
+        <h3>The LLM can never break delivery</h3>
+        <p>
+          Both model calls have a deterministic fallback: if selection fails the first eligible
+          candidate is used; if the rationale fails it is composed from a template using the real
+          undertone and hex. The client always receives a look.
+        </p>
+      </div>
+
+      <div class="decision">
+        <div class="d-tag">Human judgement</div>
+        <h3>Doubt is escalated, not hidden</h3>
+        <p>
+          With <code>fit_confidence &lt; 0.8</code> or the <code>outerwear_luxury</code> category,
+          the recommendation moves to <code>pending_hitl</code> and lands on the stylist's desk,
+          flagged high priority below 0.6.
+        </p>
+      </div>
+
+      <div class="decision">
+        <div class="d-tag">Memory</div>
+        <h3>Every look teaches the brand something</h3>
+        <p>
+          Agents memorise observations; <code>StyleDreamingJob</code> consolidates them into
+          brand patterns that the coordinator recalls with <code>recall!</code> on the next
+          recommendation. Memory is per tenant.
+        </p>
+      </div>
+
+      <div class="decision">
+        <div class="d-tag">Cost</div>
+        <h3>Simulated mode so credits are not burned</h3>
+        <p>
+          <code>YOUCAM_MODE=fake</code> swaps the whole YouCam interface for a simulated client
+          with realistic data. Currently running in <strong><%= @youcam_mode %></strong> mode.
+        </p>
+      </div>
+
+      <div class="decision">
+        <div class="d-tag">Traceability</div>
+        <h3>Every invocation is recorded</h3>
+        <p>
+          Every model call records agent, event, status, tokens, cost and duration in
+          <code>agentkit_agent_logs</code>, visible on the traceability view.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════ DATA ══════════════════════════════════ -->
+  <section id="data">
+    <div class="section-head">
+      <span class="idx"><%= idx(5) %></span>
+      <h2>Data model and stack</h2>
+      <span class="aside">PostgreSQL + pgvector</span>
+    </div>
+
+    <div class="grid-2">
+      <table class="spec-table">
+        <thead>
+          <tr><th>Table</th><th>Role in the flow</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>accounts</code></td><td>Brand tenant, holder of the <code>a2a_key</code></td></tr>
+          <tr><td><code>garments</code></td><td>Catalog with <code>size_chart</code>, colour and adaptive flag</td></tr>
+          <tr><td><code>consumers</code></td><td>Body measurements, fit preference, adaptive needs</td></tr>
+          <tr><td><code>skin_profiles</code></td><td>Colour analysis output plus the raw YouCam response</td></tr>
+          <tr><td><code>vto_results</code></td><td>Virtual try-on image and <code>fit_confidence</code></td></tr>
+          <tr><td><code>total_look_recommendations</code></td><td>Joins consumer, garment, profile, VTO and status</td></tr>
+          <tr><td><code>agentkit_memories</code></td><td>1536-dimension embeddings with an ivfflat index</td></tr>
+          <tr><td><code>agentkit_agent_logs</code></td><td>Tokens, cost and duration of every invocation</td></tr>
+          <tr><td><code>agentkit_agent_suggestions</code></td><td>Human review queue</td></tr>
+        </tbody>
+      </table>
+
+      <table class="spec-table">
+        <thead>
+          <tr><th>Layer</th><th>Technology</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Framework</td><td>Ruby on Rails 8.1</td></tr>
+          <tr><td>Persistence</td><td>PostgreSQL with the <code>vector</code> extension</td></tr>
+          <tr><td>Vectors</td><td><code>pgvector</code> + <code>neighbor</code></td></tr>
+          <tr><td>Agents</td><td><code>agentkit-rails</code></td></tr>
+          <tr><td>Protocol</td><td><code>ruby-a2a</code></td></tr>
+          <tr><td>LLM</td><td><code>ruby_llm</code></td></tr>
+          <tr><td>Multi-tenancy</td><td><code>acts_as_tenant</code></td></tr>
+          <tr><td>Jobs</td><td>Sidekiq + sidekiq-cron</td></tr>
+          <tr><td>Fashion AI</td><td>PerfectCorp YouCam S2S</td></tr>
+          <tr><td>Deployment</td><td>Kamal + Thruster</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101011" />
+    <title><%= content_for(:title).presence || "TotalLook Engine — Fashion & Skin Intelligence" %></title>
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+    <%= stylesheet_link_tag "application" %>
+    <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.5/dist/turbo.es2017-umd.js"></script>
+  </head>
+
+  <body>
+    <header class="masthead">
+      <div class="masthead-inner">
+        <%= link_to root_path, class: "wordmark" do %>
+          TotalLook <em>Engine</em>
+          <span class="rule-mark"></span>
+        <% end %>
+
+        <nav>
+          <%= link_to "Mission Control", root_path, class: "nav-link",
+                      "aria-current": ("page" if request.path == root_path) %>
+          <%= link_to "Architecture", architecture_path, class: "nav-link",
+                      "aria-current": ("page" if request.path == architecture_path) %>
+          <%= link_to "Traceability", traceability_path, class: "nav-link",
+                      "aria-current": ("page" if request.path == traceability_path) %>
+          <span class="nav-status">
+            <span class="live-dot"></span>
+            A2A · YouCam <%= ENV.fetch("YOUCAM_MODE", "fake") %>
+          </span>
+        </nav>
+      </div>
+    </header>
+
+    <% if flash[:notice].present? %>
+      <div class="flash"><div class="flash-inner"><%= flash[:notice] %></div></div>
+    <% end %>
+
+    <main><%= yield %></main>
+
+    <footer>
+      <span>TotalLook Engine - Colour analysis, virtual try-on and agentic reasoning</span>
+      <span>YouCam S2S · A2A Protocol · Rails 8 · pgvector</span>
+    </footer>
+  </body>
+</html>

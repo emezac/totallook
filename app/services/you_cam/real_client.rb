@@ -1,0 +1,270 @@
+# frozen_string_literal: true
+
+require "net/http"
+require "json"
+require "uri"
+require_relative "client"
+require_relative "color_theory"
+
+module YouCam
+  # Client for the Perfect Corp YouCam S2S API (v2.0).
+  #
+  # Contract, per https://docs.perfectcorp.com:
+  #
+  #   1. Auth is a plain bearer token: `Authorization: Bearer <API_KEY>`.
+  #      There is no handshake and no use for the secret key here.
+  #   2. Most features need the file uploaded through the File API first:
+  #        POST /s2s/v2.0/file/<feature>   -> { file_id, requests[0].url }
+  #        PUT  <requests[0].url>          -> the raw image bytes
+  #      Skipping the PUT is what makes the AI endpoints answer 404.
+  #   3. Start the task:  POST /s2s/v2.0/task/<feature>     -> task_id
+  #   4. Poll it:         GET  /s2s/v2.0/task/<feature>/<id> -> task_status
+  #
+  # AI Clothes (cloth-v3) additionally accepts public image URLs via
+  # src_file_url / ref_file_url, so garment try-on skips steps 2 entirely.
+  class RealClient < Base
+    BASE        = ENV.fetch("YOUCAM_BASE_URL", "https://yce-api-01.makeupar.com")
+    API_VERSION = "v2.0"
+
+    FEATURE_COLOR_TONES = "skin-tone-analysis"
+    FEATURE_SKIN        = "skin-analysis"
+    FEATURE_CLOTH       = "cloth-v3"
+
+    # Skin concerns we ask the engine to score.
+    SKIN_ACTIONS = %w[wrinkle pore texture acne].freeze
+    # ui_score is "higher is better", so anything under this counts as a concern.
+    SKIN_CONCERN_THRESHOLD = 60
+
+    POLL_INTERVAL_SECONDS = 2
+    POLL_MAX_ATTEMPTS     = 30 # 30 x 2s = 60s
+    SUCCESS_STATUSES      = %w[success succeeded completed done].freeze
+    FAILED_STATUSES       = %w[error failed].freeze
+
+    MAX_IMAGE_BYTES  = 10 * 1024 * 1024
+    MAX_REDIRECTS    = 3
+
+    def initialize
+      @api_key = ENV["YOUCAM_API"] || ENV["YOUCAM_API_KEY"]
+      raise YouCam::ApiError, "YOUCAM_API is not set" if @api_key.blank?
+    end
+
+    # ---------------------------------------------------------------- public
+
+    # AI Facial Color Tones Analyzer. Returns measured hex colours, which we
+    # interpret into an undertone and a seasonal palette via ColorTheory.
+    def facial_color_tones(image_url:)
+      file_id = upload_from_url(FEATURE_COLOR_TONES, image_url)
+      data    = run_task(FEATURE_COLOR_TONES, src_file_id: file_id)
+      colors  = data.dig("results", "color") || {}
+
+      ColorTheory.profile(colors["skin_color"]).merge(
+        "skin_color"      => colors["skin_color"],
+        "eye_color"       => colors["eye_color"],
+        "eye_color_name"  => colors["eye_color_name"],
+        "hair_color"      => colors["hair_color"],
+        "hair_color_name" => colors["hair_color_name"],
+        "lip_color"       => colors["lip_color"],
+        "eyebrow_color"   => colors["eyebrow_color"]
+      )
+    end
+
+    # AI Skin Analysis.
+    #
+    # Note on the v2.0 contract: this endpoint does not return scores inline.
+    # A successful task yields `results.url`, a signed archive holding the
+    # per-concern masks and scores. We surface that URL and the requested
+    # actions rather than inventing numbers; unpacking the archive is only
+    # worth doing once the UI actually renders the masks.
+    def skin_analysis(image_url:)
+      file_id = upload_from_url(FEATURE_SKIN, image_url)
+      data    = run_task(FEATURE_SKIN, src_file_id: file_id, dst_actions: SKIN_ACTIONS)
+      output  = Array(data.dig("results", "output"))
+
+      # v2.1 returns the scores inline; handle both shapes.
+      scores = output.to_h { |item| [item["type"], item["ui_score"]] }
+
+      {
+        "concerns"     => scores.select { |_type, score| score.to_i < SKIN_CONCERN_THRESHOLD }.keys,
+        "scores"       => scores,
+        "analysed"     => SKIN_ACTIONS,
+        "archive_url"  => data.dig("results", "url")
+      }
+    end
+
+    # AI Clothes Virtual Try-On. Takes public URLs directly - no upload needed.
+    def apparel_vto(person_image_url:, garment_image_url:)
+      data = run_task(
+        FEATURE_CLOTH,
+        src_file_url:     person_image_url,
+        ref_file_url:     garment_image_url,
+        garment_category: ENV.fetch("YOUCAM_GARMENT_CATEGORY", "full_body")
+      )
+
+      {
+        "try_on_image_url" => data.dig("results", "url"),
+        "fit_confidence"   => fit_confidence(data),
+        "raw"              => data
+      }
+    end
+
+    private
+
+    # ------------------------------------------------------------ file upload
+
+    # Downloads the caller-supplied image and pushes it through the two-step
+    # File API so the AI endpoints can see it.
+    def upload_from_url(feature, image_url)
+      raise YouCam::ApiError, "No image URL provided for #{feature}" if image_url.blank?
+
+      bytes, content_type = download(image_url)
+      file_name = File.basename(URI.parse(image_url).path.presence || "image")
+      file_name = "#{file_name}.jpg" unless file_name.include?(".")
+
+      registration = post_json(
+        "/s2s/#{API_VERSION}/file/#{feature}",
+        files: [{ content_type: content_type, file_name: file_name, file_size: bytes.bytesize }]
+      )
+
+      file = Array(registration["files"]).first
+      raise YouCam::ApiError, "File API returned no file entry for #{feature}" if file.nil?
+
+      upload_request = Array(file["requests"]).first
+      raise YouCam::ApiError, "File API returned no upload URL for #{feature}" if upload_request.nil?
+
+      put_binary(upload_request["url"], bytes, upload_request["headers"] || {})
+
+      file["file_id"]
+    end
+
+    def download(image_url, redirects_left = MAX_REDIRECTS)
+      uri = URI.parse(image_url)
+      res = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https",
+                            open_timeout: 10, read_timeout: 30) do |http|
+        http.request(Net::HTTP::Get.new(uri))
+      end
+
+      if res.is_a?(Net::HTTPRedirection) && redirects_left.positive?
+        return download(res["location"], redirects_left - 1)
+      end
+
+      unless res.is_a?(Net::HTTPSuccess)
+        raise YouCam::ApiError, "Could not download source image (#{res.code}): #{image_url}"
+      end
+
+      body = res.body.to_s
+      raise YouCam::ApiError, "Source image exceeds #{MAX_IMAGE_BYTES} bytes: #{image_url}" if body.bytesize > MAX_IMAGE_BYTES
+
+      [body, normalise_content_type(res["content-type"])]
+    end
+
+    def normalise_content_type(header)
+      type = header.to_s.split(";").first.to_s.strip.downcase
+      return type if %w[image/jpeg image/jpg image/png].include?(type)
+
+      "image/jpeg"
+    end
+
+    # --------------------------------------------------------------- AI tasks
+
+    def run_task(feature, **payload)
+      submission = post_json("/s2s/#{API_VERSION}/task/#{feature}", **payload)
+      task_id    = submission["task_id"]
+      raise YouCam::ApiError, "YouCam returned no task_id for #{feature}: #{submission.inspect}" if task_id.blank?
+
+      Rails.logger.info("[YouCam] #{feature} task #{task_id} submitted, polling...")
+      poll(feature, task_id)
+    end
+
+    def poll(feature, task_id)
+      POLL_MAX_ATTEMPTS.times do |attempt|
+        sleep(POLL_INTERVAL_SECONDS)
+
+        data   = get_json("/s2s/#{API_VERSION}/task/#{feature}/#{task_id}")
+        status = data["task_status"].to_s.downcase
+
+        Rails.logger.debug { "[YouCam] #{feature} #{task_id} attempt #{attempt + 1}: #{status}" }
+
+        return data if SUCCESS_STATUSES.include?(status)
+
+        raise YouCam::ApiError, "YouCam #{feature} task #{task_id} failed: #{error_reason(data)}" if FAILED_STATUSES.include?(status)
+      end
+
+      raise YouCam::ApiError,
+            "YouCam #{feature} task #{task_id} timed out after #{POLL_MAX_ATTEMPTS * POLL_INTERVAL_SECONDS}s"
+    end
+
+    # The engine reports failures either as a bare code ("error_face_position_too_small")
+    # or as an object, so normalise both into a readable reason.
+    def error_reason(data)
+      error = data["error"]
+      return "unknown error" if error.blank?
+      return error if error.is_a?(String)
+
+      error["message"] || error["error_code"] || error.inspect
+    end
+
+    # The engine does not return a fit score, so we derive a usable signal:
+    # a clean success is high confidence, and any preprocessing warning drags
+    # it down so borderline try-ons reach a human stylist.
+    def fit_confidence(data)
+      return 0.55 if data["error"].present?
+
+
+      warnings = Array(data["warnings"]).size
+      [0.95 - (warnings * 0.15), 0.4].max.round(2)
+    end
+
+    # ------------------------------------------------------------------ HTTP
+
+    def post_json(path, **body)
+      envelope = request(:post, URI("#{BASE}#{path}")) { |req| req.body = body.to_json }
+      envelope["data"] || envelope
+    end
+
+    def get_json(path)
+      envelope = request(:get, URI("#{BASE}#{path}"))
+      envelope["data"] || envelope
+    end
+
+    def put_binary(url, bytes, headers)
+      uri = URI(url)
+      req = Net::HTTP::Put.new(uri)
+      headers.each { |key, value| req[key] = value.to_s }
+      req["Content-Type"] ||= "application/octet-stream"
+      req.body = bytes
+
+      res = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https",
+                            open_timeout: 10, read_timeout: 60) do |http|
+        http.request(req)
+      end
+
+      return true if res.is_a?(Net::HTTPSuccess)
+
+      raise YouCam::ApiError, "Upload to pre-signed URL failed (#{res.code}): #{res.body}"
+    end
+
+    def request(method, uri)
+      req = method == :post ? Net::HTTP::Post.new(uri) : Net::HTTP::Get.new(uri)
+      req["Authorization"] = "Bearer #{@api_key}"
+      req["Content-Type"]  = "application/json"
+      req["Accept"]        = "application/json"
+      yield req if block_given?
+
+      res = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https",
+                            open_timeout: 10, read_timeout: 30) do |http|
+        http.request(req)
+      end
+
+      unless res.is_a?(Net::HTTPSuccess)
+        raise YouCam::ApiError,
+              "YouCam API error (#{res.code}) on #{method.upcase} #{uri.path}: #{res.body}"
+      end
+
+      JSON.parse(res.body)
+    rescue JSON::ParserError => e
+      raise YouCam::ApiError, "Invalid JSON from YouCam on #{uri.path}: #{e.message}"
+    rescue Net::OpenTimeout, Net::ReadTimeout => e
+      raise YouCam::ApiError, "YouCam request timeout on #{uri.path}: #{e.message}"
+    end
+  end
+end

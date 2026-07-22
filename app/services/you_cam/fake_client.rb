@@ -1,0 +1,53 @@
+# frozen_string_literal: true
+
+require_relative "client"
+require_relative "color_theory"
+
+module YouCam
+  # Simulates the real API responses in development and test environments so
+  # the flow can be exercised end to end without spending YouCam credits.
+  #
+  # It mimics the real contract rather than shortcutting it: it emits measured
+  # hex colours the way the Facial Color Tones Analyzer does, then runs them
+  # through the same ColorTheory interpretation as RealClient. So the undertone
+  # and palette seen in fake mode are computed, not invented.
+  class FakeClient < Base
+    # Representative measured skin tones spanning the ITA range, from very
+    # light cool to deep warm.
+    SKIN_TONES = %w[#f4d9c8 #e8b98f #d9a679 #b9947c #a4713f #7a4a2b #4d2f1c].freeze
+    EYE_COLORS = { "#293F9B" => "Blue", "#5B3A29" => "Brown", "#3F6B4A" => "Green", "#7A7A7A" => "Gray" }.freeze
+    HAIR_COLORS = { "#1c1c1c" => "Black", "#5B2B31" => "Auburn", "#a0805a" => "Brown", "#d8c08a" => "Blonde" }.freeze
+
+    def facial_color_tones(image_url:)
+      skin_hex = SKIN_TONES.sample
+      eye_hex, eye_name   = EYE_COLORS.to_a.sample
+      hair_hex, hair_name = HAIR_COLORS.to_a.sample
+
+      ColorTheory.profile(skin_hex).merge(
+        "skin_color"      => skin_hex,
+        "eye_color"       => eye_hex,
+        "eye_color_name"  => eye_name,
+        "hair_color"      => hair_hex,
+        "hair_color_name" => hair_name,
+        "lip_color"       => "#D23245",
+        "eyebrow_color"   => "#5B2B31"
+      )
+    end
+
+    def apparel_vto(person_image_url:, garment_image_url:)
+      {
+        "try_on_image_url" => "https://fake.youcam.local/vto/#{SecureRandom.hex(6)}.jpg",
+        "fit_confidence"   => rand(0.55..0.98).round(2)
+      }
+    end
+
+    def skin_analysis(image_url:)
+      scores = RealClient::SKIN_ACTIONS.to_h { |action| [action, rand(35..95)] }
+
+      {
+        "concerns" => scores.select { |_action, score| score < RealClient::SKIN_CONCERN_THRESHOLD }.keys,
+        "scores"   => scores
+      }
+    end
+  end
+end

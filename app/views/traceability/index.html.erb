@@ -1,0 +1,237 @@
+<% content_for :title, "TotalLook Engine — Traceability" %>
+
+<div class="page-head">
+  <div class="page-head-row">
+    <div>
+      <div class="kicker">AgentKit · Traceability</div>
+      <h1 class="display">Every look,<br /><em>auditable.</em></h1>
+    </div>
+    <p class="deck">
+      Agent execution log: every LLM invocation with its tokens and cost, every vector
+      memory written, and every escalation to human judgement.
+    </p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════ LEDGER ══════════════════════════════════ -->
+<div class="ledger">
+  <div class="cell">
+    <div class="v"><%= @stats[:total_invocations] %></div>
+    <div class="k">Invocations</div>
+  </div>
+  <div class="cell">
+    <div class="v ok"><%= @stats[:successful] %></div>
+    <div class="k">Completed</div>
+  </div>
+  <div class="cell">
+    <div class="v <%= "err" if @stats[:failed].to_i.positive? %>"><%= @stats[:failed] %></div>
+    <div class="k">Failed</div>
+  </div>
+  <div class="cell">
+    <div class="v"><%= @stats[:memories_stored] %></div>
+    <div class="k">pgvector memories</div>
+  </div>
+  <div class="cell">
+    <div class="v <%= "warn" if @stats[:pending_hitl].to_i.positive? %>"><%= @stats[:pending_hitl] %></div>
+    <div class="k">HITL pending</div>
+  </div>
+</div>
+
+<% if @stats[:tokens_used].to_i.positive? || @stats[:cost_usd].to_f.positive? %>
+  <p style="font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: -1.25rem 0 2.25rem;">
+    Cumulative usage — <%= number_with_delimiter(@stats[:tokens_used].to_i) %> tokens ·
+    $<%= format("%.4f", @stats[:cost_usd].to_f) %> USD
+  </p>
+<% end %>
+
+<!-- ══════════════════════════════════ TABS ══════════════════════════════════ -->
+<div class="tab-bar" role="tablist">
+  <button class="tab-btn active" role="tab" onclick="showTab('logs', this)">
+    Execution <span class="count"><%= @agent_logs.size %></span>
+  </button>
+  <button class="tab-btn" role="tab" onclick="showTab('memories', this)">
+    Memory <span class="count"><%= @memories.size %></span>
+  </button>
+  <button class="tab-btn" role="tab" onclick="showTab('recommendations', this)">
+    Looks <span class="count"><%= @recommendations.size %></span>
+  </button>
+  <button class="tab-btn" role="tab" onclick="showTab('hitl', this)">
+    Human review <span class="count"><%= @suggestions.size %></span>
+  </button>
+</div>
+
+<!-- ─────────────────────────────── EXECUTION ─────────────────────────────── -->
+<div id="tab-logs" class="tab-pane active">
+  <% if @agent_logs.empty? %>
+    <div class="empty">No invocations recorded yet.</div>
+  <% else %>
+    <div class="timeline">
+      <% @agent_logs.each do |log| %>
+        <div class="tl-entry">
+          <div class="tl-time">
+            <%= log.created_at.strftime("%H:%M:%S") %><br />
+            <%= log.created_at.strftime("%d %b") %>
+          </div>
+          <div class="tl-dot-col">
+            <span class="tl-dot dot-<%= log.status == "completed" ? "completed" : log.status == "failed" ? "failed" : "pending" %>"></span>
+            <span class="tl-line"></span>
+          </div>
+          <div class="tl-body">
+            <div class="tl-agent">
+              <%= log.agent_name %>
+              <span class="ev"><%= log.event_type %></span>
+              <span class="badge <%= status_badge_class(log.status) %>"><%= log.status %></span>
+            </div>
+
+            <% if log.prompt_preview.present? %>
+              <div class="tl-detail"><%= truncate(log.prompt_preview, length: 320) %></div>
+            <% end %>
+            <% if log.payload["error"].present? %>
+              <div class="tl-detail is-error"><%= log.payload["error"] %></div>
+            <% end %>
+
+            <div class="tl-meta">
+              <% if log.payload["model"].present? %><span><%= log.payload["model"] %></span><% end %>
+              <% if log.tokens_used %><span><%= log.tokens_used %> tokens</span><% end %>
+              <% if log.duration_ms %><span><%= log.duration_ms %> ms</span><% end %>
+              <% if log.cost_usd %><span>$<%= format("%.4f", log.cost_usd) %></span><% end %>
+            </div>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</div>
+
+<!-- ─────────────────────────────── MEMORY ─────────────────────────────── -->
+<div id="tab-memories" class="tab-pane">
+  <% if @memories.empty? %>
+    <div class="empty">The vector memory is empty.</div>
+  <% else %>
+    <% @memories.each do |mem| %>
+      <div class="memory">
+        <div class="head">
+          <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <span class="badge <%= mem.memory_type == "pattern" ? "badge-purple" : "badge-muted" %>"><%= mem.memory_type %></span>
+            <span class="ts"><%= mem.source_agent %></span>
+          </div>
+          <div style="display: flex; gap: 1rem; align-items: center;">
+            <span class="conf">
+              <span class="track"><span style="width: <%= (mem.confidence * 100).round %>%;"></span></span>
+              <%= (mem.confidence * 100).round %>%
+            </span>
+            <span class="ts"><%= mem.created_at.strftime("%d %b · %H:%M") %></span>
+          </div>
+        </div>
+        <div class="body"><%= mem.content %></div>
+        <% if mem.tags.any? %>
+          <div class="tags">
+            <% mem.tags.each do |tag| %><span class="tag-pill">#<%= tag %></span><% end %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+</div>
+
+<!-- ─────────────────────────────── LOOKS ─────────────────────────────── -->
+<div id="tab-recommendations" class="tab-pane">
+  <% if @recommendations.empty? %>
+    <div class="empty">No looks generated yet.</div>
+  <% else %>
+    <% @recommendations.each do |rec| %>
+      <% vto = rec.vto_result %>
+      <article class="look">
+        <div class="look-figure">
+          <div class="ph">No image</div>
+          <% image = vto&.try_on_image_url.presence || rec.garment&.image_url %>
+          <% if image.present? %>
+            <img src="<%= image %>" alt="<%= rec.garment&.name %>" loading="lazy" onerror="this.closest('.look-figure')?.classList.add('img-failed'); this.remove()" />
+            <span class="stamp"><%= vto&.try_on_image_url.present? ? "VTO" : "Catalog" %></span>
+          <% end %>
+        </div>
+
+        <div>
+          <div class="row-between">
+            <div>
+              <h3 class="look-title"><%= rec.garment&.name %></h3>
+              <div class="look-sku">
+                <%= rec.garment&.sku %> · <%= rec.consumer&.external_ref %> ·
+                <%= rec.created_at.strftime("%d %b %Y · %H:%M") %>
+              </div>
+            </div>
+            <span class="badge <%= status_badge_class(rec.status) %>"><%= status_label(rec.status) %></span>
+          </div>
+
+          <div class="swatches">
+            <% if rec.garment&.primary_color_hex.present? %>
+              <div class="swatch">
+                <span class="chipcolor" style="background: <%= rec.garment.primary_color_hex %>;"></span>
+                <span class="meta"><b>Garment</b><%= rec.garment.primary_color_hex %></span>
+              </div>
+            <% end %>
+            <% if rec.skin_profile %>
+              <div class="swatch">
+                <span class="chipcolor" style="background: <%= undertone_hex(rec.skin_profile.undertone) %>;"></span>
+                <span class="meta"><b>Undertone</b><%= rec.skin_profile.undertone %></span>
+              </div>
+              <div class="swatch">
+                <span class="chipcolor" style="background: <%= palette_hex(rec.skin_profile.seasonal_palette) %>;"></span>
+                <span class="meta"><b>Palette</b><%= rec.skin_profile.seasonal_palette %></span>
+              </div>
+            <% end %>
+          </div>
+
+          <% if rec.rationale.present? %>
+            <p class="look-rationale"><%= rec.rationale %></p>
+          <% end %>
+        </div>
+
+        <div class="fit <%= "is-low" if vto&.fit_confidence && vto.fit_confidence < 0.8 %>">
+          <% if vto&.fit_confidence %>
+            <div class="num"><%= (vto.fit_confidence * 100).round %></div>
+            <div class="lbl">Fit confidence</div>
+            <div class="bar"><span style="width: <%= (vto.fit_confidence * 100).round %>%;"></span></div>
+          <% end %>
+        </div>
+      </article>
+    <% end %>
+  <% end %>
+</div>
+
+<!-- ─────────────────────────────── HITL ─────────────────────────────── -->
+<div id="tab-hitl" class="tab-pane">
+  <% if @suggestions.empty? %>
+    <div class="empty">No stylist escalations recorded.</div>
+  <% else %>
+    <% @suggestions.each do |sug| %>
+      <div class="item-row">
+        <div class="row-between">
+          <div style="font-weight: 600;"><%= sug.title %></div>
+          <div style="display: flex; gap: 0.4rem;">
+            <span class="badge <%= status_badge_class(sug.priority) %>"><%= sug.priority %></span>
+            <span class="badge <%= status_badge_class(sug.status) %>"><%= sug.status %></span>
+          </div>
+        </div>
+        <p style="font-size: 0.88rem; color: var(--ink-3); margin: 0.45rem 0; line-height: 1.55;"><%= sug.description %></p>
+        <div class="tl-meta">
+          <span><%= sug.source_agent %></span>
+          <span><%= sug.suggestion_type %></span>
+          <span><%= sug.created_at.strftime("%d %b %Y · %H:%M") %></span>
+        </div>
+        <% if sug.payload.any? %>
+          <div class="tl-detail"><%= sug.payload.map { |k, v| "#{k}: #{v}" }.join("   ·   ") %></div>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+</div>
+
+<script>
+  function showTab(name, btn) {
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    btn.classList.add('active');
+  }
+</script>
