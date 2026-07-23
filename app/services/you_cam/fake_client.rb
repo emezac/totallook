@@ -34,11 +34,17 @@ module YouCam
       )
     end
 
-    def apparel_vto(person_image_url:, garment_image_url:)
+    def try_on(category:, person_image_url:, garment_image_url:, gender: nil)
+      cfg = YouCam.vto_config(category)
       {
-        "try_on_image_url" => "https://fake.youcam.local/vto/#{SecureRandom.hex(6)}.jpg",
-        "fit_confidence"   => rand(0.55..0.98).round(2)
+        "try_on_image_url" => "https://fake.youcam.local/vto/#{cfg[:category]}/#{SecureRandom.hex(6)}.jpg",
+        "fit_confidence"   => rand(0.55..0.98).round(2),
+        "category"         => cfg[:category]
       }
+    end
+
+    def apparel_vto(person_image_url:, garment_image_url:)
+      try_on(category: "cloth", person_image_url: person_image_url, garment_image_url: garment_image_url)
     end
 
     def skin_analysis(image_url:)

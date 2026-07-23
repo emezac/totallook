@@ -91,20 +91,29 @@ module YouCam
       }
     end
 
-    # AI Clothes Virtual Try-On. Takes public URLs directly - no upload needed.
-    def apparel_vto(person_image_url:, garment_image_url:)
-      data = run_task(
-        FEATURE_CLOTH,
-        src_file_url:     person_image_url,
-        ref_file_url:     garment_image_url,
-        garment_category: ENV.fetch("YOUCAM_GARMENT_CATEGORY", "full_body")
-      )
+    # Face-less virtual try-on for any supported category (clothes, shoes, bag,
+    # hat, scarf, necklace, watch, bracelet). Takes public URLs directly — no
+    # upload needed. Routes to the right Perfect Corp S2S feature via the
+    # category map in YouCam.vto_config.
+    def try_on(category:, person_image_url:, garment_image_url:, gender: nil)
+      cfg     = YouCam.vto_config(category)
+      payload = { src_file_url: person_image_url, ref_file_url: garment_image_url }
+      payload[:garment_category] = cfg[:garment_category] if cfg[:garment_category]
+      payload[:gender] = (gender.presence || ENV.fetch("YOUCAM_VTO_GENDER", "female")) if cfg[:gender]
+
+      data = run_task(cfg[:feature], **payload)
 
       {
         "try_on_image_url" => data.dig("results", "url"),
         "fit_confidence"   => fit_confidence(data),
+        "category"         => cfg[:category],
         "raw"              => data
       }
+    end
+
+    # Back-compat: clothing-only entry point.
+    def apparel_vto(person_image_url:, garment_image_url:)
+      try_on(category: "cloth", person_image_url: person_image_url, garment_image_url: garment_image_url)
     end
 
     private

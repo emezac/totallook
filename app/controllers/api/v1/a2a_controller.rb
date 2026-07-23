@@ -49,9 +49,10 @@ module Api
           account: { name: current_account.name, slug: current_account.slug },
           agents: [
             { id: "skin_diagnostic", name: "Skin Diagnostic Agent", input: ["selfie_url"], requires_face: true },
-            { id: "styling_vto",     name: "Styling VTO Agent",     input: ["garment_sku|garment_image_url", "body_photo_url"], requires_face: false },
+            { id: "styling_vto",     name: "Styling VTO Agent",     input: ["garment_sku|garment_image_url", "body_photo_url", "category (optional)"], requires_face: false },
             { id: "total_look",      name: "Total Look Coordinator", input: ["body_photo_url", "selfie_url (optional)"], requires_face: false }
           ],
+          vto_categories: YouCam.supported_categories,
           quota: QuotaGuard.usage(current_account),
           endpoints: a2a_endpoints
         }
@@ -103,11 +104,12 @@ module Api
 
         consumer = find_or_create_consumer
         vto = StylingVTOAgent.new(user: a2a_agent_user, account: current_account)
-                             .call(consumer, garment, body_photo_url: params[:body_photo_url])
+                             .call(consumer, garment, body_photo_url: params[:body_photo_url], category: params[:category])
 
         render json: {
           status:         "delivered",
-          garment:        garment.as_json(only: %i[sku name primary_color_hex image_url]),
+          garment:        garment.as_json(only: %i[sku name category primary_color_hex image_url]),
+          vto_category:   vto.raw_youcam_response["category"],
           vto_image_url:  vto.try_on_image_url,
           fit_confidence: vto.fit_confidence
         }
