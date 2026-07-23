@@ -8,6 +8,8 @@ module Api
       # `register` is the public entry point stores use to obtain their key,
       # so it is the only action that skips A2A authentication.
       before_action :authenticate_a2a_key!, except: [:register]
+      # Meter the credit-consuming endpoints against the store's plan quota.
+      before_action :enforce_quota!, only: %i[tryon invoke]
 
       # POST /api/v1/a2a/register
       # Self-service onboarding: a store creates its account and receives an
@@ -50,8 +52,14 @@ module Api
             { id: "styling_vto",     name: "Styling VTO Agent",     input: ["garment_sku|garment_image_url", "body_photo_url"], requires_face: false },
             { id: "total_look",      name: "Total Look Coordinator", input: ["body_photo_url", "selfie_url (optional)"], requires_face: false }
           ],
+          quota: QuotaGuard.usage(current_account),
           endpoints: a2a_endpoints
         }
+      end
+
+      # POST /api/v1/a2a/usage — read-only quota snapshot (not metered).
+      def usage
+        render json: QuotaGuard.usage(current_account)
       end
 
       # POST /api/v1/a2a/garments
@@ -145,6 +153,30 @@ module Api
         render json: { error: "Missing or invalid X-A2A-Key" }, status: :unauthorized unless @current_account
       end
 
+      # Charge one unit against the store's plan quota. On success, expose the
+      # remaining allowance via standard rate-limit headers; on exhaustion,
+      # short-circuit with 429 + Retry-After.
+      def enforce_quota!
+        usage = QuotaGuard.charge!(current_account)
+        set_quota_headers(usage)
+      rescue QuotaGuard::QuotaExceeded => e
+        response.headers["Retry-After"] = e.retry_after.to_s
+        render json: {
+          error:               "Quota exceeded",
+          scope:               e.scope,
+          limit:               e.limit,
+          retry_after_seconds: e.retry_after,
+          plan:                current_account.plan,
+          upgrade_hint:        "Higher plans lift these limits (starter → pro → enterprise)."
+        }, status: :too_many_requests
+      end
+
+      def set_quota_headers(usage)
+        response.headers["X-RateLimit-Limit"]     = usage[:day][:limit].to_s
+        response.headers["X-RateLimit-Remaining"] = usage[:day][:remaining].to_s
+        response.headers["X-RateLimit-Scope"]     = "day"
+      end
+
       # Resolve a garment for try-on: an existing catalog SKU, or an ad-hoc
       # garment created on the fly from a public image URL.
       def resolve_garment_for_tryon
@@ -184,7 +216,8 @@ module Api
           agent_cards:      "POST /api/v1/a2a/agent_cards",
           register_garment: "POST /api/v1/a2a/garments",
           tryon:            "POST /api/v1/a2a/tryon",
-          total_look:       "POST /api/v1/a2a/invoke"
+          total_look:       "POST /api/v1/a2a/invoke",
+          usage:            "POST /api/v1/a2a/usage"
         }
       end
 

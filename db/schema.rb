@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 5) do
+ActiveRecord::Schema[8.1].define(version: 6) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "vector"
@@ -116,6 +116,17 @@ ActiveRecord::Schema[8.1].define(version: 5) do
     t.index ["user_id"], name: "index_agentkit_memories_on_user_id"
   end
 
+  create_table "api_usage_counters", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.integer "count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "window_key", null: false
+    t.string "window_kind", null: false
+    t.index ["account_id", "window_kind", "window_key"], name: "index_usage_counters_on_account_window", unique: true
+    t.index ["account_id"], name: "index_api_usage_counters_on_account_id"
+  end
+
   create_table "consumers", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.jsonb "adaptive_details", default: {}
@@ -201,6 +212,7 @@ ActiveRecord::Schema[8.1].define(version: 5) do
   add_foreign_key "agentkit_evolution_items", "users"
   add_foreign_key "agentkit_memories", "accounts"
   add_foreign_key "agentkit_memories", "users"
+  add_foreign_key "api_usage_counters", "accounts"
   add_foreign_key "consumers", "accounts"
   add_foreign_key "garments", "accounts"
   add_foreign_key "skin_profiles", "consumers"

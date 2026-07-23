@@ -21,6 +21,7 @@ Rails.application.routes.draw do
       post "a2a/garments",    to: "a2a#register_garment"  # store catalog upload
       post "a2a/tryon",       to: "a2a#tryon"             # face-less virtual try-on
       post "a2a/invoke",      to: "a2a#invoke"            # full total-look pipeline
+      post "a2a/usage",       to: "a2a#usage"             # read-only quota snapshot
     end
   end
 end
