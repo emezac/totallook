@@ -142,6 +142,101 @@ def list_brands() -> dict:
     }}
 
 
+def _resolve_key(brand_or_key: str) -> str:
+    """A known brand alias ('zara'/'velvet') → its seeded key; otherwise treat
+    the value as a literal a2a_key (e.g. one returned by onboard_store)."""
+    b = BRANDS.get(brand_or_key)
+    return b["a2a_key"] if b else brand_or_key
+
+
+def onboard_store(name: str) -> dict:
+    """Self-service store onboarding via POST /api/v1/a2a/register (no key needed).
+
+    This is how ANY new store joins the platform: it returns a fresh A2A key to
+    use on every other call. Pass that key as `brand_or_key` to register_garment
+    and tryon.
+
+    Args:
+        name: The store's display name, e.g. 'Aurora Boutique'.
+    """
+    code, data = _post("/api/v1/a2a/register", "", {"name": name})
+    if code != 201:
+        return {"http_code": code, **data}
+    return {
+        "account": data.get("account"),
+        "a2a_key": data.get("a2a_key"),
+        "note": "Use this a2a_key as brand_or_key in register_garment and tryon.",
+    }
+
+
+def register_garment(
+    brand_or_key: str,
+    sku: str,
+    name: str = "",
+    category: str = "apparel",
+    image_url: str = "",
+    primary_color_hex: str = "",
+    adaptive_friendly: bool = False,
+) -> dict:
+    """Add (or update) a garment in a store's catalog via POST /api/v1/a2a/garments.
+
+    Args:
+        brand_or_key: 'zara'/'velvet' or an a2a_key from onboard_store.
+        sku: Unique SKU within the store, e.g. 'AUR-DRESS-01'.
+        name: Human-readable garment name.
+        category: e.g. 'dress', 'top', 'outerwear_luxury'.
+        image_url: PUBLIC image URL of the garment (Perfect Corp requires public URLs).
+        primary_color_hex: e.g. '#2E8B57'.
+        adaptive_friendly: True if suitable for adaptive-needs shoppers.
+    """
+    body = {"sku": sku, "name": name, "category": category, "image_url": image_url,
+            "primary_color_hex": primary_color_hex, "adaptive_friendly": adaptive_friendly}
+    code, data = _post("/api/v1/a2a/garments", _resolve_key(brand_or_key), body)
+    return {"http_code": code, **data}
+
+
+def tryon(
+    brand_or_key: str = "zara",
+    body_preset: str = "full_body_studio",
+    garment_sku: str = "",
+    garment_image_url: str = "",
+    body_photo_url: str = "",
+    consumer_ref: str = "",
+) -> dict:
+    """Face-LESS virtual try-on via POST /api/v1/a2a/tryon — the store's main
+    entry point. Needs only a garment (by catalog SKU or public image URL) and a
+    body photo. No selfie / facial analysis required, so it never fails on face
+    quality — ideal for retail at scale.
+
+    Args:
+        brand_or_key: 'zara'/'velvet' or an a2a_key from onboard_store.
+        body_preset: full_body_studio / full_body_street (used if body_photo_url blank).
+        garment_sku: SKU from the store's catalog (preferred).
+        garment_image_url: OR a public garment image URL (ad-hoc, no catalog needed).
+        body_photo_url: Explicit body photo URL (overrides body_preset).
+        consumer_ref: Optional shopper id.
+    """
+    body = body_photo_url or BODY_PRESETS.get(body_preset) or BODY_PRESETS["full_body_studio"]
+    payload = {"body_photo_url": body}
+    if garment_sku:
+        payload["garment_sku"] = garment_sku
+    if garment_image_url:
+        payload["garment_image_url"] = garment_image_url
+    if consumer_ref:
+        payload["consumer_ref"] = consumer_ref
+
+    code, data = _post("/api/v1/a2a/tryon", _resolve_key(brand_or_key), payload)
+    if code != 200:
+        return {"http_code": code, **data}
+    return {
+        "status": data.get("status"),
+        "garment": data.get("garment"),
+        "vto_image_url": data.get("vto_image_url"),
+        "fit_confidence": data.get("fit_confidence"),
+        "face_required": False,
+    }
+
+
 def discover_agents(brand: str = "zara") -> dict:
     """Discover a brand's agents via the A2A protocol (POST /api/v1/a2a/agent_cards).
 
@@ -238,11 +333,27 @@ def run_full_showcase() -> dict:
     out["steps"].append({"5_style_elena_velvet_hitl": style_consumer(
         brand="velvet", selfie_preset="woman_warm", body_preset="full_body_street")})
 
+    # ── New-store journey: onboard → catalog → FACE-LESS try-on ──────────────
+    onboarding = onboard_store("Aurora Boutique (demo)")
+    out["steps"].append({"6_onboard_new_store": onboarding})
+    new_key = onboarding.get("a2a_key")
+    if new_key:
+        out["steps"].append({"7_register_garment": register_garment(
+            new_key, sku="AUR-DRESS-01", name="Sunset Wrap Dress", category="dress",
+            image_url="https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?w=800",
+            primary_color_hex="#FF7F50", adaptive_friendly=True)})
+        out["steps"].append({"8_faceless_tryon": tryon(
+            new_key, garment_sku="AUR-DRESS-01", body_preset="full_body_studio",
+            consumer_ref="aurora_shopper_1")})
+
     # Compact takeaways for the agent to narrate.
-    velvet = out["steps"][-1]["5_style_elena_velvet_hitl"]
+    velvet = out["steps"][4]["5_style_elena_velvet_hitl"]
     out["summary"] = {
         "tenants_exercised": ["Zara Chic", "Velvet & Co"],
         "capabilities_shown": [
+            "Self-service store onboarding (issues an A2A key)",
+            "Store catalog registration",
+            "Face-LESS virtual try-on (retail at scale, no selfie)",
             "A2A multi-tenant discovery (per-key agent cards)",
             "Skin diagnostics (YouCam facial color + skin analysis)",
             "Inclusive, measurement-based garment filtering",
@@ -251,5 +362,6 @@ def run_full_showcase() -> dict:
             "Human-in-the-loop escalation on luxury outerwear",
         ],
         "hitl_triggered_for_velvet": velvet.get("hitl_escalated"),
+        "new_store_faceless_tryon_ok": bool(new_key),
     }
     return out

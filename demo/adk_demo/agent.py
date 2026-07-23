@@ -28,7 +28,10 @@ from google.adk import Agent
 from .tools import (
     check_backend_health,
     list_brands,
+    onboard_store,
+    register_garment,
     discover_agents,
+    tryon,
     style_consumer,
     run_full_showcase,
 )
@@ -68,10 +71,17 @@ YOUR TOOLS
 - check_backend_health — verify the Rails backend is reachable.
 - list_brands — show the two seeded tenants (Zara Chic, Velvet & Co), their demo
   consumers, catalogs, and which one always triggers a human review.
+- onboard_store(name) — self-service onboarding; issues a fresh A2A key so ANY
+  store can join. Pass that key as brand_or_key to register_garment and tryon.
+- register_garment(brand_or_key, sku, ...) — add a garment to a store's catalog.
 - discover_agents(brand) — A2A discovery for a brand ('zara' or 'velvet'). Each
   brand's key returns only that account's agents (multi-tenant isolation).
-- style_consumer(brand, ...) — run the FULL styling pipeline for one consumer.
-- run_full_showcase — run everything end-to-end across both tenants.
+- tryon(brand_or_key, ...) — FACE-LESS virtual try-on (the store's main entry
+  point): just a garment (SKU or public image URL) + a body photo. No selfie.
+- style_consumer(brand, ...) — run the FULL styling pipeline for one consumer
+  (selfie optional; degrades to fashion-only if the face can't be analyzed).
+- run_full_showcase — run everything end-to-end, including onboarding a brand-new
+  store and doing a face-less try-on for it.
 
 HOW TO RESPOND
 - If the user asks for the "full demo", "complete flow", or "show everything",
@@ -99,7 +109,10 @@ TotalLook capabilities, all reachable through one A2A endpoint:
     tools=[
         check_backend_health,
         list_brands,
+        onboard_store,
+        register_garment,
         discover_agents,
+        tryon,
         style_consumer,
         run_full_showcase,
     ],

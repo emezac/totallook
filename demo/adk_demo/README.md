@@ -21,12 +21,16 @@ One A2A endpoint drives TotalLook's whole agentic pipeline:
 
 | Capability | Where it shows up |
 |---|---|
+| **Self-service store onboarding** | `onboard_store(name)` → issues an A2A key (`POST /a2a/register`) |
+| **Catalog registration** | `register_garment(key, sku, …)` (`POST /a2a/garments`) |
+| **Face-LESS virtual try-on** | `tryon(key, garment_sku \| garment_image_url, …)` — no selfie needed (`POST /a2a/tryon`) |
 | **A2A multi-tenant discovery** | `discover_agents('zara' \| 'velvet')` — each brand key returns only its own agents |
 | **Skin diagnostics** | YouCam facial color tones + skin analysis (`SkinDiagnosticAgent`) |
 | **Inclusive filtering** | body-measurement / adaptive-needs filter, not nominal sizes (`InclusivityGuardAgent`) |
 | **Qwen garment selection** | LLM picks the best SKU for the color profile |
 | **Virtual try-on** | YouCam apparel VTO + fit-confidence score (`StylingVTOAgent`) |
 | **Qwen rationale** | natural-language explanation of the pick |
+| **Graceful degradation** | missing/bad selfie → `style_consumer` falls back to fashion-only (`skin_analyzed: false`) instead of failing |
 | **Human-in-the-loop** | luxury outerwear or low fit confidence → `status: pending_hitl` |
 
 ## Prerequisites
@@ -53,7 +57,8 @@ adk web                        # open the printed URL, pick "totallook_demo"
 
 Then, in the ADK web chat, try:
 
-- `run the full demo` → end-to-end across both tenants
+- `run the full demo` → end-to-end, incl. onboarding a brand-new store + face-less try-on
+- `onboard a store called Aurora Boutique, add a dress, and try it on` → the store journey
 - `discover the agents for Velvet` → A2A discovery
 - `style Sofia at Zara` / `style someone at Velvet` (Velvet always triggers HITL)
 

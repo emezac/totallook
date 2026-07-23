@@ -1,9 +1,43 @@
 # frozen_string_literal: true
 
+require "digest"
+
 module Api
   module V1
     class A2AController < ActionController::API
-      before_action :authenticate_a2a_key!
+      # `register` is the public entry point stores use to obtain their key,
+      # so it is the only action that skips A2A authentication.
+      before_action :authenticate_a2a_key!, except: [:register]
+
+      # POST /api/v1/a2a/register
+      # Self-service onboarding: a store creates its account and receives an
+      # A2A key to use on every other endpoint. No prior credentials required.
+      def register
+        name = params[:name].to_s.strip
+        return render json: { error: "name is required" }, status: :unprocessable_entity if name.blank?
+
+        slug = (params[:slug].presence || name).parameterize
+        if Account.exists?(slug: slug)
+          return render json: { error: "slug '#{slug}' is already taken" }, status: :conflict
+        end
+
+        account = Account.create!(
+          name: name,
+          slug: slug,
+          plan: params[:plan].presence || "starter",
+          a2a_key: "key_#{slug.tr('-', '_')}_#{SecureRandom.hex(8)}"
+        )
+        account.users.create!(email: "owner@#{slug}.local", password: SecureRandom.hex(12))
+
+        render json: {
+          account:   { name: account.name, slug: account.slug, plan: account.plan },
+          a2a_key:   account.a2a_key,
+          usage:     "Send this key as the 'X-A2A-Key' header on all other A2A calls.",
+          endpoints: a2a_endpoints
+        }, status: :created
+      rescue ActiveRecord::RecordInvalid => e
+        render json: { error: e.message }, status: :unprocessable_entity
+      end
 
       # POST /api/v1/a2a/agent_cards
       def agent_card
@@ -12,25 +46,75 @@ module Api
           version: "1.0",
           account: { name: current_account.name, slug: current_account.slug },
           agents: [
-            { id: "skin_diagnostic", name: "Skin Diagnostic Agent", input: ["selfie_url"] },
-            { id: "styling_vto",     name: "Styling VTO Agent",     input: ["garment_sku", "body_photo_url"] },
-            { id: "total_look",      name: "Total Look Coordinator", input: ["selfie_url", "body_photo_url"] }
-          ]
+            { id: "skin_diagnostic", name: "Skin Diagnostic Agent", input: ["selfie_url"], requires_face: true },
+            { id: "styling_vto",     name: "Styling VTO Agent",     input: ["garment_sku|garment_image_url", "body_photo_url"], requires_face: false },
+            { id: "total_look",      name: "Total Look Coordinator", input: ["body_photo_url", "selfie_url (optional)"], requires_face: false }
+          ],
+          endpoints: a2a_endpoints
         }
       end
 
-      # POST /api/v1/a2a/invoke
-      def invoke
-        consumer = current_account.consumers.find_or_create_by!(external_ref: params[:consumer_ref].presence || "anon_#{SecureRandom.hex(4)}")
+      # POST /api/v1/a2a/garments
+      # Stores register (or update) a garment in their catalog so it can be
+      # referenced by SKU in try-on and total-look requests.
+      def register_garment
+        sku = params[:sku].to_s.strip
+        return render json: { error: "sku is required" }, status: :unprocessable_entity if sku.blank?
 
-        agent_user = current_account.users.first || User.create!(
-          email: "bot@#{current_account.slug}.local",
-          password: "a2a-secret-pass!",
-          account: current_account
+        garment = current_account.garments.find_or_initialize_by(sku: sku)
+        garment.assign_attributes(
+          name:              params[:name],
+          category:          params[:category].presence || "apparel",
+          primary_color_hex: params[:primary_color_hex],
+          image_url:         params[:image_url],
+          size_chart:        jsonify(params[:size_chart]) || garment.size_chart || {}
         )
+        if params.key?(:adaptive_friendly)
+          garment.adaptive_friendly = ActiveModel::Type::Boolean.new.cast(params[:adaptive_friendly])
+        elsif garment.adaptive_friendly.nil?
+          garment.adaptive_friendly = false
+        end
+        garment.save!
+
+        render json: {
+          status: "saved",
+          garment: garment.as_json(only: %i[sku name category primary_color_hex image_url adaptive_friendly])
+        }, status: :created
+      rescue ActiveRecord::RecordInvalid => e
+        render json: { error: e.message }, status: :unprocessable_entity
+      end
+
+      # POST /api/v1/a2a/tryon
+      # Face-less virtual try-on: the store's main entry point. Needs only a
+      # garment (by SKU or by public image URL) and a body photo.
+      def tryon
+        return render json: { error: "body_photo_url is required" }, status: :unprocessable_entity if params[:body_photo_url].blank?
+
+        garment = resolve_garment_for_tryon
+        return render json: { error: "provide garment_sku (from your catalog) or garment_image_url" }, status: :unprocessable_entity if garment.nil?
+
+        consumer = find_or_create_consumer
+        vto = StylingVTOAgent.new(user: a2a_agent_user, account: current_account)
+                             .call(consumer, garment, body_photo_url: params[:body_photo_url])
+
+        render json: {
+          status:         "delivered",
+          garment:        garment.as_json(only: %i[sku name primary_color_hex image_url]),
+          vto_image_url:  vto.try_on_image_url,
+          fit_confidence: vto.fit_confidence
+        }
+      rescue YouCam::ApiError => e
+        render json: { error: "Virtual try-on failed: #{e.message}" }, status: :unprocessable_entity
+      end
+
+      # POST /api/v1/a2a/invoke
+      # Full Total Look pipeline. selfie_url is optional — without it (or if the
+      # selfie fails facial analysis) the recommendation degrades to fashion-only.
+      def invoke
+        consumer = find_or_create_consumer
 
         recommendation = TotalLookCoordinatorAgent.new(
-          user: agent_user,
+          user: a2a_agent_user,
           account: current_account
         ).call(
           consumer:       consumer,
@@ -40,12 +124,15 @@ module Api
 
         render json: {
           status:        recommendation.status,
-          garment:       recommendation.garment.as_json(only: %i[sku name primary_color_hex image_url price]),
+          garment:       recommendation.garment.as_json(only: %i[sku name primary_color_hex image_url]),
           vto_image_url: recommendation.vto_result&.try_on_image_url,
-          rationale:     recommendation.rationale
+          rationale:     recommendation.rationale,
+          skin_analyzed: recommendation.skin_profile.present?
         }
       rescue TotalLookCoordinatorAgent::NoEligibleGarmentsError => e
         render json: { error: e.message }, status: :unprocessable_entity
+      rescue YouCam::ApiError => e
+        render json: { error: "Try-on failed: #{e.message}" }, status: :unprocessable_entity
       end
 
       private
@@ -56,6 +143,55 @@ module Api
         key = request.headers["X-A2A-Key"]
         @current_account = Account.find_by(a2a_key: key)
         render json: { error: "Missing or invalid X-A2A-Key" }, status: :unauthorized unless @current_account
+      end
+
+      # Resolve a garment for try-on: an existing catalog SKU, or an ad-hoc
+      # garment created on the fly from a public image URL.
+      def resolve_garment_for_tryon
+        if params[:garment_sku].present?
+          return current_account.garments.find_by(sku: params[:garment_sku])
+        end
+
+        url = params[:garment_image_url].to_s.strip
+        return nil if url.blank?
+
+        sku = "EXT-#{Digest::SHA1.hexdigest(url)[0, 12]}"
+        current_account.garments.find_or_create_by!(sku: sku) do |g|
+          g.name              = params[:garment_name].presence || "External garment"
+          g.category          = params[:category].presence || "external"
+          g.image_url         = url
+          g.primary_color_hex = params[:primary_color_hex]
+          g.adaptive_friendly = true
+        end
+      end
+
+      def find_or_create_consumer
+        ref = params[:consumer_ref].presence || "anon_#{SecureRandom.hex(4)}"
+        current_account.consumers.find_or_create_by!(external_ref: ref)
+      end
+
+      # A bot user that owns memories/logs created by A2A calls for this tenant.
+      def a2a_agent_user
+        current_account.users.first || current_account.users.create!(
+          email: "bot@#{current_account.slug}.local",
+          password: SecureRandom.hex(12)
+        )
+      end
+
+      def a2a_endpoints
+        {
+          register:         "POST /api/v1/a2a/register",
+          agent_cards:      "POST /api/v1/a2a/agent_cards",
+          register_garment: "POST /api/v1/a2a/garments",
+          tryon:            "POST /api/v1/a2a/tryon",
+          total_look:       "POST /api/v1/a2a/invoke"
+        }
+      end
+
+      # ActionController::Parameters → plain Hash for jsonb columns.
+      def jsonify(value)
+        return nil if value.nil?
+        value.respond_to?(:to_unsafe_h) ? value.to_unsafe_h : value
       end
     end
   end

@@ -16,8 +16,11 @@ Rails.application.routes.draw do
 
   namespace :api do
     namespace :v1 do
+      post "a2a/register",    to: "a2a#register"          # public: store onboarding
       post "a2a/agent_cards", to: "a2a#agent_card"
-      post "a2a/invoke",      to: "a2a#invoke"
+      post "a2a/garments",    to: "a2a#register_garment"  # store catalog upload
+      post "a2a/tryon",       to: "a2a#tryon"             # face-less virtual try-on
+      post "a2a/invoke",      to: "a2a#invoke"            # full total-look pipeline
     end
   end
 end
