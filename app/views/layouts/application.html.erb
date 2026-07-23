@@ -25,8 +25,10 @@
         <% end %>
 
         <nav>
-          <%= link_to "Mission Control", root_path, class: "nav-link",
+          <%= link_to "Storefront", root_path, class: "nav-link",
                       "aria-current": ("page" if request.path == root_path) %>
+          <%= link_to "The Hub", hub_path, class: "nav-link",
+                      "aria-current": ("page" if request.path == hub_path) %>
           <%= link_to "Architecture", architecture_path, class: "nav-link",
                       "aria-current": ("page" if request.path == architecture_path) %>
           <%= link_to "Traceability", traceability_path, class: "nav-link",

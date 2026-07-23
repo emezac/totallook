@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 Rails.application.routes.draw do
-  root to: "dashboard#index"
+  root to: "landing#index"
   get "up" => "rails/health#show", as: :rails_health_check
 
+  get "hub", to: "dashboard#index", as: :hub
   resources :dashboard, only: [:index]
   get "architecture", to: "architecture#index", as: :architecture
   get "traceability", to: "traceability#index", as: :traceability

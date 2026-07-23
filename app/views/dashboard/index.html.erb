@@ -18,7 +18,7 @@
   <div class="brand-strip">
     <div>
       <span class="label">Active brand</span>
-      <form action="<%= root_path %>" method="get">
+      <form action="<%= hub_path %>" method="get">
         <select name="account_id" class="select-editorial" onchange="this.form.submit()" aria-label="Select brand">
           <% @accounts.each do |acc| %>
             <option value="<%= acc.id %>" <%= "selected" if acc == @current_account %>><%= acc.name %></option>
