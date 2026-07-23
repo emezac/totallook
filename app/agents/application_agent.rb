@@ -14,4 +14,14 @@ class ApplicationAgent < Agentkit::ApplicationAgent
   def you_cam
     YouCam.client
   end
+
+  # Memory is opt-in (AGENTKIT_MEMORY=on → :rag feature). While disabled,
+  # memorize! is a no-op: no Agentkit::Memory rows and, crucially, no
+  # EmbeddingJob / DashScope embedding calls per skin diagnosis or try-on.
+  def memorize!(*args, **kwargs)
+    return nil unless Agentkit.config.feature?(:rag)
+
+    super
+  end
+  alias_method :remember!, :memorize!
 end

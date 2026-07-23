@@ -28,6 +28,12 @@ qwen_model    = ENV["QWEN_MODEL"].presence || "qwen3.7-plus"
   end
 end
 
+# Memory / RAG is OPT-IN on this platform. Vector recall adds little value for
+# a stateless styling API, and every memorize! otherwise schedules a DashScope
+# embedding job. Enable with AGENTKIT_MEMORY=on to turn on the :rag feature and
+# the nightly dreaming/consolidation cron.
+memory_enabled = ENV.fetch("AGENTKIT_MEMORY", "off").to_s.downcase == "on"
+
 Agentkit.configure do |config|
   config.domain_name    = "TotalLook"
   config.primary_entity = :consumer
@@ -35,6 +41,10 @@ Agentkit.configure do |config|
   config.hitl_level     = :advisory
   config.a2a_enabled    = true
   config.a2a_secret_key = nil
+
+  # ── Memory / RAG (off by default — see memorize! gate in ApplicationAgent) ─
+  config.features      = memory_enabled ? [:rag] : []
+  config.dreaming_cron = memory_enabled ? "0 3 * * *" : nil
 
   # ── Modelos LLM: todos apuntan a Qwen vía provider OpenAI ────────────────
   config.llm_fast_model    = "qwen-flash"
