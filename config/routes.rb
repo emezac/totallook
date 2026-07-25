@@ -15,6 +15,10 @@ Rails.application.routes.draw do
     end
   end
 
+  # AgentKit console: HITL inbox, flow runs, factory dashboard.
+  # A2A discovery is served at /.well-known/agent.json by the engine.
+  mount Agentkit::Engine => "/agentkit"
+
   namespace :api do
     namespace :v1 do
       post "a2a/register",    to: "a2a#register"          # public: store onboarding

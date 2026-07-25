@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-class ApplicationAgent < Agentkit::ApplicationAgent
+class ApplicationAgent < Agentkit::Agent
   alias_method :user, :current_user
   alias_method :account, :current_account
 
@@ -15,13 +15,10 @@ class ApplicationAgent < Agentkit::ApplicationAgent
     YouCam.client
   end
 
-  # Memory is opt-in (AGENTKIT_MEMORY=on → :rag feature). While disabled,
-  # memorize! is a no-op: no Agentkit::Memory rows and, crucially, no
-  # EmbeddingJob / DashScope embedding calls per skin diagnosis or try-on.
-  def memorize!(*args, **kwargs)
-    return nil unless Agentkit.config.feature?(:rag)
-
-    super
-  end
+  # The `memorize!` override that gated on AGENTKIT_MEMORY is gone. Storing and
+  # vectorising are separate decisions now: `memory.level = :hybrid` keeps every
+  # observation (and the audit trail we used to lose), while
+  # `embedding.policy = :on_promotion` means only promoted insights cost a
+  # DashScope embedding. Per-agent tuning is declarative — see the agents below.
   alias_method :remember!, :memorize!
 end

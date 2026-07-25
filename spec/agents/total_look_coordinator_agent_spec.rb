@@ -9,7 +9,12 @@ RSpec.describe TotalLookCoordinatorAgent do
   let!(:garment) { Garment.create!(account: account, sku: "SKU-DRESS-01", name: "Summer Dress", category: "dress", primary_color_hex: "#FF7F50", image_url: "https://example.com/dress.jpg") }
 
   before do
-    allow_any_instance_of(described_class).to receive(:chat).and_return("SKU-DRESS-01")
+    # Selection and copywriting moved out of the coordinator into their own
+    # agents when the pipeline became TotalLookFlow, so the stubs follow them.
+    allow_any_instance_of(GarmentSelectionAgent).to receive(:chat)
+      .and_return({ sku: "SKU-DRESS-01", reason: "matches the palette", confidence: 0.9 })
+    allow_any_instance_of(RationaleAgent).to receive(:chat)
+      .and_return("Flatters the warm undertone.")
   end
 
   it "coordinates skin diagnosis, filtering, VTO and rationale" do
@@ -41,8 +46,13 @@ RSpec.describe TotalLookCoordinatorAgent do
   end
 
   it "escalates to HITL when fit_confidence is below 0.8" do
-    allow_any_instance_of(YouCam::FakeClient).to receive(:apparel_vto).and_return(
-      { "try_on_image_url" => "https://fake.youcam.local/vto/low.jpg", "fit_confidence" => 0.65 }
+    # Stub `try_on`, not `apparel_vto`: the agent calls the former, and
+    # `apparel_vto` merely delegates to it. Stubbing the delegator left
+    # FakeClient#try_on returning `rand(0.55..0.98)`, so this example only
+    # passed on the ~58% of seeds where the roll landed under 0.8.
+    allow_any_instance_of(YouCam::FakeClient).to receive(:try_on).and_return(
+      { "try_on_image_url" => "https://fake.youcam.local/vto/low.jpg",
+        "fit_confidence" => 0.65, "category" => "cloth" }
     )
 
     agent = described_class.new(user: user, account: account)
@@ -53,6 +63,33 @@ RSpec.describe TotalLookCoordinatorAgent do
     )
 
     expect(rec.status).to eq("pending_hitl")
-    expect(Agentkit::AgentSuggestion.where(user: user).count).to eq(1)
+    expect(Agentkit::HITL.pending.size).to eq(1)
+    expect(Agentkit::HITL.pending.first.suggestion_type).to eq("stylist_review")
+  end
+
+  it "degrades to fashion-only when the selfie fails, instead of aborting" do
+    allow_any_instance_of(SkinDiagnosticAgent).to receive(:call).and_raise(YouCam::ApiError, "face too small")
+
+    rec = described_class.new(user: user, account: account).call(
+      consumer: consumer,
+      selfie_url: "https://example.com/bad-selfie.jpg",
+      body_photo_url: "https://example.com/body.jpg"
+    )
+
+    expect(rec).to be_persisted
+    expect(rec.skin_profile).to be_nil
+    expect(rec.rationale).to be_present
+  end
+
+  it "records the pipeline as a run with a step per stage" do
+    described_class.new(user: user, account: account).call(
+      consumer: consumer, selfie_url: nil, body_photo_url: "https://example.com/body.jpg"
+    )
+
+    run = Agentkit::RunRecord.order(:id).last
+    expect(run.flow_name).to eq("TotalLookFlow")
+    expect(run.status).to eq("completed")
+    expect(run.steps.pluck(:step_name))
+      .to include("diagnose_skin", "filter_candidates", "select_garment", "try_on", "persist")
   end
 end

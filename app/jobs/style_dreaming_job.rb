@@ -1,45 +1,44 @@
 # frozen_string_literal: true
 
+# Nightly brand-pattern consolidation.
+#
+# v0.1 did this by hand: load 100 recent memories, concatenate them into one
+# prompt, ask for "2 trends", and memorize the answer. That was a summary, not a
+# consolidation — the source observations stayed active forever and nothing was
+# clustered.
+#
+# v2 delegates to the kernel processor, which clusters semantically, supersedes
+# the sources non-destructively (so a bad cycle can be rolled back) and embeds
+# the whole window in one batched DashScope call instead of one per memory.
 class StyleDreamingJob < ApplicationJob
   queue_as :default
 
-  def perform
-    Account.find_each do |account|
-      consolidate_for(account)
+  def perform(account_id = nil, dry_run: false)
+    accounts = account_id ? Account.where(id: account_id) : Account.all
+
+    accounts.find_each do |account|
+      ActsAsTenant.with_tenant(account) do
+        consolidate_for(account, dry_run: dry_run)
+      end
     end
   end
 
-  def consolidate_for(account)
-    ActsAsTenant.with_tenant(account) do
-      # 1. Retrieve recent consumer memories
-      recent_memories = Agentkit::Memory.where(account_id: account.id)
-                                         .where("created_at > ?", 7.days.ago)
-                                         .limit(100)
+  def consolidate_for(account, dry_run: false)
+    context = Agentkit::Context.new(account: account)
 
-      return if recent_memories.empty?
+    trace = Agentkit::Cognition.run(
+      :dreaming,
+      context: context,
+      dry_run: dry_run,
+      trigger: :cron,
+      scope: { account_id: account.id, since: 7.days.ago },
+      min_cluster: 2
+    )
 
-      # 2. Synthesize trends via LLM
-      text = recent_memories.map(&:content).join("\n")
-      agent_user = account.users.first || User.create!(
-        email: "dreamer@#{account.slug}.local",
-        password: "dreamer-pass-s3cure!",
-        account: account
-      )
-
-      agent = ApplicationAgent.new(user: agent_user, account: account)
-      synthesis = agent.chat(
-        "Analyse these observations from recent recommendations and identify 2 general " \
-        "style patterns or trends for the brand #{account.name}:\n#{text}",
-        model: :fast
-      )
-
-      # 3. Memorize high-level brand pattern
-      agent.memorize!(
-        synthesis.to_s,
-        tags: ["brand_pattern", "dreaming", account.slug],
-        type: "pattern",
-        confidence: 0.90
-      )
-    end
+    Rails.logger.info(
+      "[StyleDreaming] #{account.slug}: #{trace.status} " \
+      "clusters=#{trace.meta[:clusters]} insights=#{trace.meta[:insights]}"
+    )
+    trace
   end
 end

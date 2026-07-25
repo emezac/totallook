@@ -10,9 +10,11 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 6) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_25_022506) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+  enable_extension "pg_trgm"
+  enable_extension "pgcrypto"
   enable_extension "vector"
 
   create_table "accounts", force: :cascade do |t|
@@ -45,25 +47,44 @@ ActiveRecord::Schema[8.1].define(version: 6) do
     t.index ["user_id"], name: "index_agentkit_agent_logs_on_user_id"
   end
 
-  create_table "agentkit_agent_suggestions", force: :cascade do |t|
+  create_table "agentkit_artifacts", force: :cascade do |t|
+    t.text "body"
+    t.string "content_hash"
+    t.string "content_type"
     t.datetime "created_at", null: false
-    t.text "description"
-    t.jsonb "payload", default: {}, null: false
-    t.string "priority", default: "medium", null: false
-    t.datetime "resolved_at"
-    t.string "source_agent", null: false
-    t.string "status", default: "pending", null: false
-    t.bigint "suggestable_id"
-    t.string "suggestable_type"
-    t.string "suggestion_type", null: false
-    t.string "title", null: false
+    t.string "kind"
+    t.jsonb "metadata", default: {}, null: false
+    t.bigint "run_id"
+    t.string "tenant_key"
     t.datetime "updated_at", null: false
-    t.bigint "user_id", null: false
-    t.index ["priority"], name: "index_agentkit_suggestions_on_priority"
-    t.index ["suggestable_type", "suggestable_id"], name: "index_agentkit_agent_suggestions_on_suggestable"
-    t.index ["suggestable_type", "suggestable_id"], name: "index_agentkit_suggestions_on_suggestable"
-    t.index ["user_id", "status"], name: "index_agentkit_suggestions_on_user_id_and_status"
-    t.index ["user_id"], name: "index_agentkit_agent_suggestions_on_user_id"
+    t.index ["run_id"], name: "index_agentkit_artifacts_on_run_id"
+  end
+
+  create_table "agentkit_audit_logs", force: :cascade do |t|
+    t.bigint "account_id"
+    t.string "agent_name"
+    t.decimal "cost_usd", precision: 12, scale: 6
+    t.datetime "created_at", null: false
+    t.integer "duration_ms"
+    t.string "event_type", null: false
+    t.integer "input_tokens"
+    t.string "model"
+    t.datetime "occurred_at", null: false
+    t.integer "output_tokens"
+    t.jsonb "payload", default: {}, null: false
+    t.text "prompt_preview"
+    t.uuid "run_id"
+    t.string "status"
+    t.string "step_key"
+    t.bigint "subject_id"
+    t.string "subject_type"
+    t.string "tenant_key"
+    t.uuid "trace_id"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id"
+    t.index ["agent_name", "occurred_at"], name: "index_agentkit_audit_logs_on_agent_name_and_occurred_at"
+    t.index ["run_id"], name: "index_agentkit_audit_logs_on_run_id"
+    t.index ["trace_id"], name: "index_agentkit_audit_logs_on_trace_id"
   end
 
   create_table "agentkit_code_generations", force: :cascade do |t|
@@ -81,6 +102,49 @@ ActiveRecord::Schema[8.1].define(version: 6) do
     t.index ["user_id"], name: "index_agentkit_code_generations_on_user_id"
   end
 
+  create_table "agentkit_decisions", force: :cascade do |t|
+    t.string "actor", null: false
+    t.string "agent_name"
+    t.datetime "created_at", null: false
+    t.string "decision", null: false
+    t.float "edit_distance"
+    t.jsonb "final_payload", default: {}, null: false
+    t.string "mode", null: false
+    t.string "model"
+    t.string "outcome"
+    t.datetime "outcome_at"
+    t.float "outcome_value"
+    t.string "prompt_id"
+    t.integer "prompt_version"
+    t.jsonb "proposed_payload", default: {}, null: false
+    t.string "rejection_code"
+    t.text "rejection_note"
+    t.bigint "suggestion_id"
+    t.string "suggestion_type"
+    t.string "tenant_key"
+    t.integer "time_to_decision_s"
+    t.datetime "updated_at", null: false
+    t.index ["agent_name", "created_at"], name: "index_agentkit_decisions_on_agent_name_and_created_at"
+    t.index ["mode", "decision"], name: "index_agentkit_decisions_on_mode_and_decision"
+    t.index ["rejection_code"], name: "index_agentkit_decisions_on_rejection_code"
+    t.index ["suggestion_id"], name: "index_agentkit_decisions_on_suggestion_id"
+  end
+
+  create_table "agentkit_events", force: :cascade do |t|
+    t.bigint "account_id"
+    t.datetime "created_at", null: false
+    t.jsonb "dims", default: {}, null: false
+    t.jsonb "measures", default: {}, null: false
+    t.string "name", null: false
+    t.datetime "occurred_at", null: false
+    t.uuid "run_id"
+    t.uuid "trace_id"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id"
+    t.index ["dims"], name: "index_agentkit_events_on_dims", using: :gin
+    t.index ["name", "occurred_at"], name: "index_agentkit_events_on_name_and_occurred_at"
+  end
+
   create_table "agentkit_evolution_items", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.text "description"
@@ -96,24 +160,238 @@ ActiveRecord::Schema[8.1].define(version: 6) do
     t.index ["user_id"], name: "index_agentkit_evolution_items_on_user_id"
   end
 
+  create_table "agentkit_experiments", force: :cascade do |t|
+    t.string "bucket_by", default: "account", null: false
+    t.jsonb "control", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.bigint "finding_id"
+    t.datetime "finished_at"
+    t.jsonb "guardrails", default: {}, null: false
+    t.string "level", null: false
+    t.string "name", null: false
+    t.jsonb "results", default: {}, null: false
+    t.datetime "started_at"
+    t.string "status", default: "draft", null: false
+    t.string "target", null: false
+    t.float "traffic_pct", default: 10.0, null: false
+    t.datetime "updated_at", null: false
+    t.jsonb "variant", default: {}, null: false
+    t.index ["finding_id"], name: "index_agentkit_experiments_on_finding_id"
+  end
+
+  create_table "agentkit_findings", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "detector", null: false
+    t.jsonb "evidence", default: {}, null: false
+    t.string "severity", default: "medium", null: false
+    t.string "status", default: "open", null: false
+    t.string "subject"
+    t.string "suggested_level", default: "n1", null: false
+    t.text "summary"
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "agentkit_golden_cases", force: :cascade do |t|
+    t.string "agent_name", null: false
+    t.datetime "created_at", null: false
+    t.jsonb "expected", default: {}, null: false
+    t.boolean "frozen", default: false, null: false
+    t.jsonb "input", default: {}, null: false
+    t.string "label"
+    t.string "rejection_code"
+    t.bigint "suggestion_id"
+    t.datetime "updated_at", null: false
+  end
+
   create_table "agentkit_memories", force: :cascade do |t|
     t.bigint "account_id"
+    t.bigint "canonical_memory_id"
     t.float "confidence", default: 0.7, null: false
     t.text "content", null: false
+    t.string "content_hash"
     t.datetime "created_at", null: false
+    t.bigint "derived_from_memory_id"
+    t.bigint "duplicate_of_id"
     t.vector "embedding", limit: 1536
+    t.integer "embedding_dims"
+    t.string "embedding_model"
+    t.string "embedding_status", default: "none"
+    t.datetime "expires_at"
+    t.float "importance", default: 0.5
+    t.datetime "last_recalled_at"
     t.string "memory_type", default: "observation", null: false
+    t.jsonb "metadata", default: {}
+    t.string "ontological_type", default: "real"
+    t.datetime "promoted_at"
+    t.integer "recall_count", default: 0
+    t.string "role"
+    t.uuid "run_id"
+    t.virtual "search_vector", type: :tsvector, as: "to_tsvector('simple'::regconfig, COALESCE(content, ''::text))", stored: true
     t.string "source_agent"
     t.string "status", default: "raw", null: false
+    t.bigint "superseded_by_id"
     t.jsonb "tags", default: [], null: false
+    t.string "tenant_key"
     t.datetime "updated_at", null: false
-    t.bigint "user_id", null: false
+    t.bigint "user_id"
     t.index ["account_id"], name: "index_agentkit_memories_on_account_id"
     t.index ["confidence"], name: "index_agentkit_memories_on_confidence"
-    t.index ["embedding"], name: "index_agentkit_memories_on_embedding_ivfflat", opclass: :vector_cosine_ops, using: :ivfflat
+    t.index ["content"], name: "index_agentkit_memories_on_content", opclass: :gin_trgm_ops, using: :gin
+    t.index ["derived_from_memory_id"], name: "index_agentkit_memories_on_derived_from_memory_id"
+    t.index ["embedding"], name: "idx_agentkit_memories_embedding", opclass: :vector_cosine_ops, where: "(embedding IS NOT NULL)", using: :hnsw
     t.index ["memory_type"], name: "index_agentkit_memories_on_memory_type"
+    t.index ["ontological_type"], name: "index_agentkit_memories_on_ontological_type"
+    t.index ["search_vector"], name: "index_agentkit_memories_on_search_vector", using: :gin
+    t.index ["tenant_key", "status"], name: "index_agentkit_memories_on_tenant_key_and_status"
     t.index ["user_id", "status"], name: "index_agentkit_memories_on_user_id_and_status"
     t.index ["user_id"], name: "index_agentkit_memories_on_user_id"
+  end
+
+  create_table "agentkit_metrics", force: :cascade do |t|
+    t.integer "count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.jsonb "dims", default: {}, null: false
+    t.jsonb "histogram", default: {}, null: false
+    t.float "max"
+    t.float "min"
+    t.string "name", null: false
+    t.float "p50"
+    t.float "p90"
+    t.float "p95"
+    t.float "p99"
+    t.string "period", null: false
+    t.date "period_start", null: false
+    t.float "stddev"
+    t.float "sum"
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "agentkit_run_steps", force: :cascade do |t|
+    t.integer "attempt_count", default: 0
+    t.jsonb "attempts", default: [], null: false
+    t.datetime "created_at", null: false
+    t.text "error"
+    t.datetime "finished_at"
+    t.jsonb "input", default: {}, null: false
+    t.string "kind", null: false
+    t.jsonb "output", default: {}, null: false
+    t.bigint "parent_step_id"
+    t.integer "pending_count"
+    t.integer "position"
+    t.bigint "run_id", null: false
+    t.datetime "started_at"
+    t.string "status", default: "pending", null: false
+    t.string "step_key", null: false
+    t.string "step_name", null: false
+    t.datetime "timeout_at"
+    t.datetime "updated_at", null: false
+    t.jsonb "usage", default: {}, null: false
+    t.index ["parent_step_id"], name: "index_agentkit_run_steps_on_parent_step_id"
+    t.index ["run_id", "step_key"], name: "index_agentkit_run_steps_on_run_id_and_step_key", unique: true
+    t.index ["run_id"], name: "index_agentkit_run_steps_on_run_id"
+  end
+
+  create_table "agentkit_runs", force: :cascade do |t|
+    t.bigint "account_id"
+    t.jsonb "context", default: {}, null: false
+    t.decimal "cost_usd", precision: 12, scale: 6, default: "0.0"
+    t.datetime "created_at", null: false
+    t.datetime "deadline_at"
+    t.jsonb "error"
+    t.datetime "finished_at"
+    t.string "flow_name", null: false
+    t.integer "flow_version", default: 1, null: false
+    t.string "idempotency_key"
+    t.jsonb "input", default: {}, null: false
+    t.jsonb "output", default: {}, null: false
+    t.uuid "run_id", null: false
+    t.datetime "started_at"
+    t.string "status", default: "pending", null: false
+    t.integer "steps_completed", default: 0
+    t.integer "steps_total", default: 0
+    t.bigint "subject_id"
+    t.string "subject_type"
+    t.string "tenant_key"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id"
+    t.index ["flow_name", "status"], name: "index_agentkit_runs_on_flow_name_and_status"
+    t.index ["idempotency_key"], name: "index_agentkit_runs_on_idempotency_key", unique: true, where: "(idempotency_key IS NOT NULL)"
+    t.index ["run_id"], name: "index_agentkit_runs_on_run_id", unique: true
+    t.index ["subject_type", "subject_id"], name: "index_agentkit_runs_on_subject"
+  end
+
+  create_table "agentkit_suggestions", force: :cascade do |t|
+    t.bigint "account_id"
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.datetime "expires_at"
+    t.string "gate_key"
+    t.string "idempotency_key"
+    t.jsonb "metadata", default: {}
+    t.string "model"
+    t.jsonb "payload", default: {}, null: false
+    t.string "priority", default: "medium", null: false
+    t.string "prompt_id"
+    t.integer "prompt_version"
+    t.datetime "resolved_at"
+    t.uuid "run_id"
+    t.string "source_agent", null: false
+    t.string "status", default: "pending", null: false
+    t.bigint "suggestable_id"
+    t.string "suggestable_type"
+    t.string "suggestion_type", null: false
+    t.string "tenant_key"
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id"
+    t.index ["gate_key"], name: "index_agentkit_suggestions_on_gate_key"
+    t.index ["idempotency_key"], name: "index_agentkit_suggestions_on_idempotency_key"
+    t.index ["priority"], name: "index_agentkit_suggestions_on_priority"
+    t.index ["suggestable_type", "suggestable_id"], name: "index_agentkit_agent_suggestions_on_suggestable"
+    t.index ["suggestable_type", "suggestable_id"], name: "index_agentkit_suggestions_on_suggestable"
+    t.index ["user_id", "status"], name: "index_agentkit_suggestions_on_user_id_and_status"
+    t.index ["user_id"], name: "index_agentkit_suggestions_on_user_id"
+  end
+
+  create_table "agentkit_trace_phases", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.jsonb "data", default: {}, null: false
+    t.string "name", null: false
+    t.datetime "occurred_at", null: false
+    t.integer "position", null: false
+    t.bigint "trace_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["trace_id"], name: "index_agentkit_trace_phases_on_trace_id"
+  end
+
+  create_table "agentkit_traces", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "duration_ms"
+    t.datetime "finished_at"
+    t.string "kind", null: false
+    t.jsonb "meta", default: {}, null: false
+    t.uuid "run_id"
+    t.datetime "started_at"
+    t.string "status", default: "running", null: false
+    t.string "tenant_key"
+    t.uuid "trace_id", null: false
+    t.string "trigger", null: false
+    t.datetime "updated_at", null: false
+    t.index ["trace_id"], name: "index_agentkit_traces_on_trace_id", unique: true
+  end
+
+  create_table "agentkit_usage_events", force: :cascade do |t|
+    t.string "agent"
+    t.decimal "cost_usd", precision: 12, scale: 6, default: "0.0"
+    t.datetime "created_at", null: false
+    t.integer "input_tokens", default: 0
+    t.string "kind", null: false
+    t.string "model"
+    t.datetime "occurred_at", null: false
+    t.integer "output_tokens", default: 0
+    t.uuid "run_id"
+    t.string "tenant_key"
+    t.datetime "updated_at", null: false
   end
 
   create_table "api_usage_counters", force: :cascade do |t|
@@ -206,12 +484,17 @@ ActiveRecord::Schema[8.1].define(version: 6) do
   end
 
   add_foreign_key "agentkit_agent_logs", "users"
-  add_foreign_key "agentkit_agent_suggestions", "users"
+  add_foreign_key "agentkit_artifacts", "agentkit_runs", column: "run_id"
   add_foreign_key "agentkit_code_generations", "agentkit_evolution_items", column: "evolution_item_id"
   add_foreign_key "agentkit_code_generations", "users"
+  add_foreign_key "agentkit_decisions", "agentkit_suggestions", column: "suggestion_id"
   add_foreign_key "agentkit_evolution_items", "users"
+  add_foreign_key "agentkit_experiments", "agentkit_findings", column: "finding_id"
   add_foreign_key "agentkit_memories", "accounts"
   add_foreign_key "agentkit_memories", "users"
+  add_foreign_key "agentkit_run_steps", "agentkit_runs", column: "run_id"
+  add_foreign_key "agentkit_suggestions", "users"
+  add_foreign_key "agentkit_trace_phases", "agentkit_traces", column: "trace_id"
   add_foreign_key "api_usage_counters", "accounts"
   add_foreign_key "consumers", "accounts"
   add_foreign_key "garments", "accounts"

@@ -7,7 +7,9 @@ gem "pgvector"
 gem "neighbor"
 
 # All local gems are vendored under vendor/gems/ — paths are relative to this Gemfile
-gem "agentkit-rails", path: "./vendor/gems/agentkit-rails-0.1.0", require: "agentkit"
+# AgentKit v2. Points at the local gem for the pilot; switch to the published
+# version (`gem "agentkit-rails", "~> 0.2"`) once it ships.
+gem "agentkit-rails", path: "../../agents/agentkit-rails-0.2", require: "agentkit"
 gem "ruby-a2a",       path: "./vendor/gems/ruby-a2a-0.1.0"
 gem "ruby_llm",       path: "./vendor/gems/ruby_llm-1.15.0"
 gem "ruby-openai"

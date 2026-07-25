@@ -4,16 +4,25 @@ class StylistReviewsController < ApplicationController
   skip_before_action :verify_authenticity_token, raise: false
 
   def approve
-    suggestion = Agentkit::AgentSuggestion.find(params[:id])
-    user = suggestion.user || User.first
-    HITLStylistReviewService.approve(suggestion.id, user: user)
+    HITLStylistReviewService.approve(params[:id].to_i, user: current_reviewer)
     redirect_back fallback_location: root_path, notice: "Suggestion approved."
   end
 
   def reject
-    suggestion = Agentkit::AgentSuggestion.find(params[:id])
-    user = suggestion.user || User.first
-    HITLStylistReviewService.reject(suggestion.id, user: user, reason: params[:reason] || "Rejected by stylist")
+    HITLStylistReviewService.reject(
+      params[:id].to_i,
+      user: current_reviewer,
+      code: params[:code].presence || :not_valuable,
+      reason: params[:reason]
+    )
     redirect_back fallback_location: root_path, notice: "Suggestion rejected."
+  rescue Agentkit::UnknownRejectionCode => e
+    redirect_back fallback_location: root_path, alert: e.message
+  end
+
+  private
+
+  def current_reviewer
+    respond_to?(:current_user) ? current_user : User.first
   end
 end
