@@ -46,8 +46,13 @@ RSpec.describe TotalLookCoordinatorAgent do
   end
 
   it "escalates to HITL when fit_confidence is below 0.8" do
-    allow_any_instance_of(YouCam::FakeClient).to receive(:apparel_vto).and_return(
-      { "try_on_image_url" => "https://fake.youcam.local/vto/low.jpg", "fit_confidence" => 0.65 }
+    # Stub `try_on`, not `apparel_vto`: the agent calls the former, and
+    # `apparel_vto` merely delegates to it. Stubbing the delegator left
+    # FakeClient#try_on returning `rand(0.55..0.98)`, so this example only
+    # passed on the ~58% of seeds where the roll landed under 0.8.
+    allow_any_instance_of(YouCam::FakeClient).to receive(:try_on).and_return(
+      { "try_on_image_url" => "https://fake.youcam.local/vto/low.jpg",
+        "fit_confidence" => 0.65, "category" => "cloth" }
     )
 
     agent = described_class.new(user: user, account: account)
