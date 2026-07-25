@@ -3,16 +3,17 @@
 require "rails_helper"
 
 RSpec.describe YouCam::FaceQuality do
-  # These are the five codes the vendor documents. An earlier version of this
-  # file asserted on codes invented from a comment in our own codebase and
-  # matched none of them, so every real rejection fell through unclassified.
-  describe "classifying engine errors" do
+  # Two engines, two families. Getting this wrong has bitten twice: first by
+  # inventing codes, then by adopting the Skin Analysis family for a client that
+  # mostly talks to Facial Color Tones.
+  describe "Facial Color Tones — the engine the styling pipeline depends on" do
     {
-      "error_src_face_too_small"    => :face_too_small,
-      "error_src_face_out_of_bound" => :face_out_of_bound,
-      "error_lighting_dark"         => :lighting_dark,
-      "error_below_min_image_size"  => :image_too_small,
-      "error_exceed_max_image_size" => :image_too_large
+      "error_face_angle_upward"       => :face_angle,
+      "error_face_angle_leftward"     => :face_angle,
+      "error_face_not_forward_facing" => :not_forward_facing,
+      "error_face_position_invalid"   => :face_position_invalid,
+      "error_face_position_too_small" => :face_too_small,
+      "error_below_min_image_size"    => :image_too_small
     }.each do |code, reason|
       it "recognises #{code}" do
         expect(described_class.classify(code)).to eq(reason)
@@ -20,49 +21,77 @@ RSpec.describe YouCam::FaceQuality do
       end
     end
 
-    # None of the documented failures describe the head's orientation, so
-    # relaxing face_angle_strictness_level cannot rescue any of them: a face
-    # filling too little of the frame is still too small at `flexible`.
-    it "does not offer to retry a photo that simply needs retaking" do
-      %i[face_too_small face_out_of_bound lighting_dark image_too_small image_too_large].each do |reason|
+    # Longest-first matching, or error_face_position_invalid's prefix would
+    # swallow error_face_position_too_small.
+    it "does not let a shorter code shadow a longer one" do
+      expect(described_class.classify("error_face_position_too_small")).to eq(:face_too_small)
+    end
+
+    # This is what face_angle_strictness_level governs, so these are the ones
+    # worth re-running at a looser level.
+    it "offers to retry only the orientation family" do
+      %i[face_angle not_forward_facing face_position_invalid].each do |reason|
+        expect(described_class.retryable?(reason)).to be(true), "#{reason} should be retryable"
+      end
+      %i[face_too_small image_too_small image_too_large lighting_dark].each do |reason|
         expect(described_class.retryable?(reason)).to be(false), "#{reason} should not be retryable"
       end
     end
+  end
 
-    # The strictness ladder exists for the Facial Color Tones engine's angle
-    # rejection, which has no published code — hence a pattern, and hence the
-    # one family that IS worth re-running at a looser level.
-    it "recognises an angle rejection and offers to retry it" do
-      expect(described_class.classify("error_face_angle_too_large")).to eq(:face_angle)
-      expect(described_class.classify("face_not_frontal")).to eq(:face_angle)
-      expect(described_class.retryable?(:face_angle)).to be(true)
-    end
-
-    it "returns nil for errors that have nothing to do with the face" do
-      expect(described_class.classify("YOUCAM_API is not set")).to be_nil
-      expect(described_class.classify("request timeout")).to be_nil
-    end
-
-    it "quotes the documented threshold back to the shopper" do
-      expect(described_class.guidance_for(:face_too_small)).to include("60%")
-      expect(described_class.guidance_for(:face_angle)).to include("de frente")
-      expect(described_class.guidance_for(:lighting_dark)).to include("iluminado")
+  describe "Skin Analysis — the other endpoint, same client" do
+    {
+      "error_src_face_too_small"    => :face_too_small,
+      "error_src_face_out_of_bound" => :face_out_of_bound,
+      "error_lighting_dark"         => :lighting_dark,
+      "error_exceed_max_image_size" => :image_too_large
+    }.each do |code, reason|
+      it "recognises #{code}" do
+        expect(described_class.classify(code)).to eq(reason)
+      end
     end
   end
 
-  # "The width of the face needs to be greater than 60% of the width of the
-  # image", and the SHORT side must clear 480px (SD) or 1080px (HD).
-  describe "the documented frame requirements" do
-    it "measures the face against the image WIDTH, not the long side" do
+  describe "failures that are not about the face" do
+    it "returns nil so they keep their own identity" do
+      ["unknown_internal_error", "YOUCAM_API is not set", "request timeout"].each do |message|
+        expect(described_class.classify(message)).to be_nil
+      end
+    end
+  end
+
+  describe "guidance" do
+    it "quotes the documented threshold back to the shopper" do
+      expect(described_class.guidance_for(:face_too_small)).to include("60%")
+      expect(described_class.guidance_for(:face_angle)).to include("de frente")
+      expect(described_class.guidance_for(:not_forward_facing)).to include("directamente")
+    end
+  end
+
+  # The two engines have genuinely different file rules, and the tone one — the
+  # engine the styling pipeline needs — does NOT take PNG.
+  describe "file specs, per endpoint" do
+    it "accepts JPEG for tone analysis and refuses PNG" do
+      expect(described_class.format_supported?("image/jpeg")).to be(true)
+      expect(described_class.format_supported?("image/png")).to be(false)
+      expect(described_class.format_supported?("image/png", feature: "skin-analysis")).to be(true)
+    end
+
+    it "applies each engine's own minimum" do
+      # Tone accepts far smaller images than Skin Analysis.
+      expect(described_class.frame_acceptable?(width: 360, height: 480, face_width: 250)).to be(true)
+      expect(described_class.frame_acceptable?(width: 360, height: 480, face_width: 250,
+                                               feature: "skin-analysis")).to be(false)
+      expect(described_class.frame_acceptable?(width: 300, height: 400)).to be(false)
+    end
+
+    it "measures the face against the image WIDTH" do
       expect(described_class.frame_acceptable?(width: 1000, height: 1400, face_width: 650)).to be(true)
       expect(described_class.frame_acceptable?(width: 1000, height: 1400, face_width: 400)).to be(false)
     end
 
-    it "rejects a frame whose short side is below the tier floor" do
-      expect(described_class.frame_acceptable?(width: 400, height: 4000)).to be(false)
-      expect(described_class.frame_acceptable?(width: 480, height: 640)).to be(true)
-      expect(described_class.frame_acceptable?(width: 480, height: 640, tier: :hd)).to be(false)
-      expect(described_class.frame_acceptable?(width: 1080, height: 1920, tier: :hd)).to be(true)
+    it "rejects a frame longer than the documented maximum" do
+      expect(described_class.frame_acceptable?(width: 5000, height: 6000, face_width: 4000)).to be(false)
     end
   end
 
@@ -137,9 +166,9 @@ RSpec.describe "#{YouCam::FaceQuality} capture-time verdicts" do
     expect(YouCam::FaceQuality.issues_from_checks(checks("area" => "toosmall")))
       .to eq([:face_too_small])
     expect(YouCam::FaceQuality.issues_from_checks(checks("area" => "outofboundary")))
-      .to eq([:face_out_of_bound])
+      .to eq([:face_position_invalid])
     expect(YouCam::FaceQuality.issues_from_checks(checks("frontal" => "notgood")))
-      .to eq([:face_angle])
+      .to eq([:not_forward_facing])
     expect(YouCam::FaceQuality.issues_from_checks(checks("faceangle" => "notgood")))
       .to eq([:face_angle])
   end
@@ -156,7 +185,7 @@ RSpec.describe "#{YouCam::FaceQuality} capture-time verdicts" do
 
   it "collects every dimension that failed" do
     issues = YouCam::FaceQuality.issues_from_checks(checks("area" => "toosmall", "frontal" => "notgood"))
-    expect(issues).to contain_exactly(:face_too_small, :face_angle)
+    expect(issues).to contain_exactly(:face_too_small, :not_forward_facing)
   end
 
   describe "disagreement between capture and analysis" do

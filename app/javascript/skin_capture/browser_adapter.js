@@ -13,7 +13,13 @@ export const SDK_NAME = "browser-camera"
 //   Minimum SHORT side: 480px for SD, 1080px for HD. The API resizes anything
 //   over 2560px on the long side, so that is a hint rather than a limit.
 const MIN_FACE_WIDTH_RATIO = 0.60
-const MIN_SHORT_SIDE = { sd: 480, hd: 1080 }
+// Facial Color Tones (the tone/undertone engine the styling pipeline needs)
+// accepts jpg/jpeg only and takes images from 320px up. Skin Analysis is the
+// stricter one at 480/1080 — capture at the higher bar so one photo serves both.
+const MIN_SHORT_SIDE = { tone: 320, sd: 480, hd: 1080 }
+// PNG would be rejected outright by the tone engine.
+const MIME = "image/jpeg"
+const JPEG_QUALITY = 0.92
 
 export async function capture({ mount, tier = "sd", timeoutMs = 120000 }) {
   const stream = await navigator.mediaDevices.getUserMedia({
@@ -36,7 +42,7 @@ export async function capture({ mount, tier = "sd", timeoutMs = 120000 }) {
     canvas.getContext("2d").drawImage(video, 0, 0)
 
     const checks = await runChecks(canvas, tier)
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"))
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, MIME, JPEG_QUALITY))
 
     return {
       blob,
@@ -65,6 +71,7 @@ async function runChecks(canvas, tier) {
     height: canvas.height,
     tier,
     resolution_ok: shortSide >= (MIN_SHORT_SIDE[tier] || MIN_SHORT_SIDE.sd),
+    format: MIME,
     portrait: canvas.height >= canvas.width,   // the vendor recommends portrait
     brightness: averageBrightness(canvas)
   }

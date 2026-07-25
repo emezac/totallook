@@ -56,7 +56,7 @@ export default class extends Controller {
 
   async upload(blob, attestation) {
     const body = new FormData()
-    body.append("image", blob, "selfie.png")
+    body.append("image", blob, "selfie.jpg")   // the tone engine takes JPEG only
     body.append("attestation", JSON.stringify(attestation))
     body.append("source", attestation.sdk === "perfectcorp-camera-kit" ? "camera_kit" : "upload")
     if (this.consumerRefValue) body.append("consumer_ref", this.consumerRefValue)
