@@ -16,7 +16,7 @@ RSpec.describe StylingVTOAgent do
     expect(vto.try_on_image_url).to be_present
     expect(vto.fit_confidence).to be > 0.0
 
-    memories = Agentkit::Memory.where(user: user)
+    memories = Agentkit::Memory.all(source_agent: "StylingVTOAgent")
     expect(memories.count).to eq(1)
     expect(memories.first.content).to include(garment.sku)
   end

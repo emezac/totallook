@@ -15,7 +15,7 @@ RSpec.describe SkinDiagnosticAgent do
     expect(profile.undertone).to be_present
     expect(profile.seasonal_palette).to be_present
 
-    memories = Agentkit::Memory.where(user: user)
+    memories = Agentkit::Memory.all(source_agent: "SkinDiagnosticAgent")
     expect(memories.count).to eq(1)
     expect(memories.first.content).to include(profile.undertone)
   end

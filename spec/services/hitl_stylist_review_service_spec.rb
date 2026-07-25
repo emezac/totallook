@@ -20,45 +20,61 @@ RSpec.describe HITLStylistReviewService do
   end
 
   let!(:suggestion) do
-    Agentkit::HITLEngine.suggest!(
+    Agentkit::HITL.suggest!(
       type: "stylist_review",
       title: "Recommendation review",
       description: "Confianza baja",
-      source_agent: "TotalLookCoordinatorAgent",
-      user: user,
-      suggestable: recommendation
+      source_agent: "TotalLookFlow",
+      suggestable: recommendation,
+      # The handler registered in config/initializers/agentkit.rb applies the
+      # decision to this recommendation.
+      payload: { "recommendation_id" => recommendation.id }
     )
   end
 
   it "approves the suggestion and marks the recommendation as delivered" do
     described_class.approve(suggestion.id, user: user)
 
-    suggestion.reload
     recommendation.reload
 
-    expect(suggestion.status).to eq("accepted")
+    # A Suggestion is a value object read from the store, not a live AR record:
+    # re-read it instead of reloading in place.
+    expect(Agentkit::HITL.find(suggestion.id).status).to eq("accepted")
     expect(recommendation.status).to eq("delivered")
   end
 
   it "permite al estilista reemplazar la prenda (override)" do
     described_class.override(suggestion.id, new_garment: alt_garment, user: user, rationale: "Mejor ajuste")
 
-    suggestion.reload
     recommendation.reload
 
-    expect(suggestion.status).to eq("accepted")
+    expect(Agentkit::HITL.find(suggestion.id).status).to eq("accepted")
     expect(recommendation.garment).to eq(alt_garment)
     expect(recommendation.rationale).to eq("Mejor ajuste")
     expect(recommendation.status).to eq("delivered_overridden")
   end
 
   it "rejects the suggestion and marks the recommendation as rejected" do
-    described_class.reject(suggestion.id, user: user, reason: "Sin stock")
+    # v2 requires a code from the closed taxonomy; free text goes in `reason`.
+    described_class.reject(suggestion.id, user: user, code: :already_done, reason: "Sin stock")
 
-    suggestion.reload
     recommendation.reload
 
-    expect(suggestion.status).to eq("rejected")
+    expect(Agentkit::HITL.find(suggestion.id).status).to eq("rejected")
     expect(recommendation.status).to eq("rejected")
+  end
+
+  it "records the stylist's override as an edit in the decision ledger" do
+    described_class.override(suggestion.id, new_garment: alt_garment, user: user, rationale: "Mejor ajuste")
+
+    entry = Agentkit::HITL.ledger.entries.last
+    expect(entry.decision).to eq("edited")
+    expect(entry.mode).to eq("human")
+    expect(entry.edit_distance).to be > 0
+  end
+
+  it "rejects free-text reason codes" do
+    expect { described_class.reject(suggestion.id, user: user, code: "porque si") }
+      .to raise_error(Agentkit::UnknownRejectionCode)
   end
 end

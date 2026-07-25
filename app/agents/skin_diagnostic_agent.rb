@@ -1,6 +1,11 @@
 # frozen_string_literal: true
 
 class SkinDiagnosticAgent < ApplicationAgent
+  # A diagnosis is an audit record, not something anyone searches semantically:
+  # keep the row, skip the vector. This replaces the global AGENTKIT_MEMORY
+  # switch that used to turn memory off for the whole app.
+  memory_policy embedding: :never
+
   def call(consumer, selfie_url:)
     color_data = you_cam.facial_color_tones(image_url: selfie_url)
     skin_data  = you_cam.skin_analysis(image_url: selfie_url)

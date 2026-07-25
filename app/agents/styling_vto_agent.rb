@@ -1,6 +1,11 @@
 # frozen_string_literal: true
 
 class StylingVTOAgent < ApplicationAgent
+  # Try-on observations are what feed the nightly style consolidation, so they
+  # are stored and become searchable only once dreaming promotes them into a
+  # brand pattern. Repeated try-ons of the same SKU dedupe by content hash.
+  memory_policy embedding: :on_promotion
+
   # category defaults to the garment's own category, resolved to the right
   # YouCam VTO feature (clothes, shoes, bag, accessory, …). Pass an explicit
   # category to override.

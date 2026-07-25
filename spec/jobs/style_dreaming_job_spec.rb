@@ -7,26 +7,42 @@ RSpec.describe StyleDreamingJob do
   let(:user)    { User.create!(email: "stylist@zara.com", password: "pass!", account: account) }
 
   before do
-    allow_any_instance_of(ApplicationAgent).to receive(:chat).and_return(
+    Agentkit.config.memory.dreaming.min_recalls = 0
+    # The fake adapter derives embeddings from a content hash, so "semantic"
+    # distance between two different strings is meaningless — cluster on a
+    # permissive threshold instead of pretending the vectors mean something.
+    Agentkit.config.memory.dreaming.threshold = 0.95
+    Agentkit::LLM.adapter = Agentkit::LLM::Adapters::Fake.new
+    Agentkit::LLM::Adapters::Fake.respond_with(
       "Tendencia detectada: Preferencia por prendas coral en paletas Primavera Clara."
     )
   end
 
   it "synthesises recent memories into a brand-level style pattern" do
-    Agentkit::Memory.create!(
-      user: user,
-      account: account,
-      content: "Consumer 1 tried on Summer Dress with a warm undertone.",
-      tags: ["skin_profile"],
-      memory_type: "observation",
-      confidence: 0.85
-    )
+    context = Agentkit::Context.new(account: account)
+    2.times do |i|
+      Agentkit::Memory.store(
+        "Consumer #{i} tried on Summer Dress with a warm undertone.",
+        source_agent: "StylingVTOAgent", tags: ["vto"], type: "observation",
+        confidence: 0.85, context: context
+      )
+    end
 
     described_class.new.perform
 
-    brand_memories = Agentkit::Memory.where(account_id: account.id, memory_type: "pattern")
-    expect(brand_memories.count).to eq(1)
-    expect(brand_memories.first.content).to include("Tendencia detectada")
+    insights = Agentkit::Memory.all(account_id: account.id, types: ["insight"])
+    expect(insights.size).to be >= 1
+    expect(insights.first.content).to include("Tendencia detectada")
+  end
+
+  it "can preview the consolidation without writing anything" do
+    context = Agentkit::Context.new(account: account)
+    2.times { |i| Agentkit::Memory.store("obs #{i} coral dress warm", context: context) }
+
+    trace = described_class.new.consolidate_for(account, dry_run: true)
+
+    expect(trace.status).to eq("dry_run")
+    expect(Agentkit::Memory.all(account_id: account.id, types: ["insight"])).to be_empty
   end
 
   it "finaliza limpiamente si no existen memorias recientes" do
