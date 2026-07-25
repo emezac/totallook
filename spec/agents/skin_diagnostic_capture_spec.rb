@@ -70,6 +70,11 @@ RSpec.describe "Skin diagnosis capture quality" do
 
     it "measures how often each reason happens" do
       capture = raw_capture
+      # Telemetry is a global store shared across examples, so `.last` only
+      # means "this run's event" if nothing earlier is still in it. A sibling
+      # example emitting the same probe with attested: true read as this one's
+      # result until the gem's ActiveRecord backend was given an ORDER BY.
+      Agentkit::Telemetry.reset!
       run(capture) rescue nil
 
       Agentkit::Telemetry.flush!
