@@ -373,3 +373,47 @@ RSpec.describe YouCam::RealClient, "polling schedule" do
     expect(described_class::POLL_DEADLINE_SECONDS).to be >= 300
   end
 end
+
+# Each engine publishes its own rules, and they differ. Applying one endpoint's
+# rules to another rejects images the API would have accepted.
+RSpec.describe "#{YouCam::FaceQuality} rules for endpoints we have not documented" do
+  # The fallback used to be the tone spec — the narrowest of them all, jpg
+  # only. Virtual try-on accepts PNG, so a PNG garment would have been refused
+  # by a rule that was never its own.
+  it "does not apply the tone engine's jpg-only rule to virtual try-on" do
+    expect(YouCam::FaceQuality.format_supported?("image/png", feature: "cloth-v3")).to be(true)
+    expect(YouCam::FaceQuality.format_supported?("image/png", feature: "2d-vto/bracelet")).to be(true)
+  end
+
+  it "still enforces the rules it does have" do
+    expect(YouCam::FaceQuality.format_supported?("image/png")).to be(false)
+    expect(YouCam::FaceQuality.format_supported?("image/png", feature: "skin-analysis")).to be(true)
+  end
+
+  it "refuses nothing on a frame it has no minimum for" do
+    expect(YouCam::FaceQuality.frame_acceptable?(width: 200, height: 200, feature: "cloth-v3")).to be(true)
+    expect(YouCam::FaceQuality.frame_acceptable?(width: 200, height: 200)).to be(false)
+  end
+
+  # Documented for the bracelet endpoint and worth keeping once it is known.
+  it "keeps the try-on ceiling it does have" do
+    expect(YouCam::FaceQuality.frame_acceptable?(width: 5000, height: 6000,
+                                                 feature: "2d-vto/bracelet")).to be(false)
+  end
+end
+
+# Virtual try-on publishes a third family, in a different naming convention
+# entirely: RUNTIME_ERROR, PHOTO_DETECTION_FAIL, PHOTO_CHECK_INVALID…
+#
+# They must not be read as face quality. "OBJECT_DETECTION_FAIL" means the
+# GARMENT was not found, and answering it with "look straight at the camera"
+# would send the shopper after the wrong problem entirely.
+RSpec.describe "#{YouCam::FaceQuality} virtual try-on failures" do
+  %w[RUNTIME_ERROR PHOTO_DETECTION_FAIL OBJECT_DETECTION_FAIL
+     PHOTO_CHECK_INVALID INPUT_ERROR INPUT_MAIN_IMAGE_EMPTY].each do |code|
+    it "leaves #{code} to the try-on path" do
+      expect(YouCam::FaceQuality.classify(code)).to be_nil
+      expect(YouCam::FaceQuality.classify("task xyz failed: #{code}")).to be_nil
+    end
+  end
+end

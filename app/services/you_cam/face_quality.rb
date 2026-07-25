@@ -47,9 +47,24 @@ module YouCam
                                 max_bytes: 10 * 1024 * 1024 },
       "skin-analysis-hd"   => { min_side: 1080, max_long_side: nil,
                                 formats: %w[image/jpeg image/jpg image/png],
+                                max_bytes: 10 * 1024 * 1024 },
+      # Virtual try-on, as documented for the 2D bracelet endpoint: "long side
+      # <= 4096, < 10MB, jpg/jpeg/png". No minimum is published.
+      "2d-vto/bracelet"    => { min_side: 0, max_long_side: 4096,
+                                formats: %w[image/jpeg image/jpg image/png],
                                 max_bytes: 10 * 1024 * 1024 }
     }.freeze
     DEFAULT_FEATURE = "skin-tone-analysis"
+
+    # A feature we have no published rules for. Deliberately permissive: the
+    # previous fallback handed unknown features the TONE spec, which is the
+    # narrowest of the lot (jpg only). cloth-v3 accepts PNG, so a garment image
+    # would have been refused locally by a rule that was never its own.
+    #
+    # It has not bitten yet only because try_on passes src_file_url straight
+    # through instead of uploading. Guessing strictly on someone else's
+    # behalf is how it would.
+    UNKNOWN_SPEC = { min_side: 0, max_long_side: nil, formats: nil }.freeze
 
     # The eleven documented codes, each kept distinct.
     #
@@ -188,10 +203,15 @@ module YouCam
       !ratio.nil? && ratio < MIN_FACE_WIDTH_RATIO
     end
 
-    def spec_for(feature) = SPECS.fetch(feature.to_s, SPECS.fetch(DEFAULT_FEATURE))
+    def spec_for(feature) = SPECS.fetch(feature.to_s, UNKNOWN_SPEC)
 
+    # Unknown feature, unknown rules: say yes and let the engine decide, rather
+    # than refusing on a rule borrowed from a different endpoint.
     def format_supported?(content_type, feature: DEFAULT_FEATURE)
-      spec_for(feature)[:formats].include?(content_type.to_s.downcase)
+      formats = spec_for(feature)[:formats]
+      return true if formats.nil?
+
+      formats.include?(content_type.to_s.downcase)
     end
 
     # Checks a frame against the documented rules before a unit is spent on it.
