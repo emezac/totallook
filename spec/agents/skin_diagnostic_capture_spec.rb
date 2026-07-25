@@ -53,8 +53,8 @@ RSpec.describe "Skin diagnosis capture quality" do
   describe "when the engine rejects the face" do
     before do
       allow_any_instance_of(YouCam::FakeClient).to receive(:facial_color_tones)
-        .and_raise(YouCam::FaceQualityError.new("error_face_angle_too_large",
-                                                reason: :face_angle, strictness: "high"))
+        .and_raise(YouCam::FaceQualityError.new("error_face_angle_upward",
+                                                reason: :face_angle_upward, strictness: "high"))
     end
 
     it "records the reason on the capture instead of losing it" do
@@ -64,7 +64,7 @@ RSpec.describe "Skin diagnosis capture quality" do
 
       capture.reload
       expect(capture.status).to eq("failed")
-      expect(capture.failure_reason).to eq("face_angle")
+      expect(capture.failure_reason).to eq("face_angle_upward")
       expect(capture.failure_strictness).to eq("high")
     end
 
@@ -76,7 +76,7 @@ RSpec.describe "Skin diagnosis capture quality" do
       event = Agentkit::Telemetry.events(name: "totallook.skin_tone.failed").last
       # Dims round-trip through JSONB in this app (telemetry.backends = [:db]),
       # so a Symbol comes back as a String.
-      expect(event.dims[:reason].to_s).to eq("face_angle")
+      expect(event.dims[:reason].to_s).to eq("face_angle_upward")
       expect(event.dims[:attested]).to be(false)
     end
 
@@ -87,7 +87,7 @@ RSpec.describe "Skin diagnosis capture quality" do
 
       suggestion = Agentkit::HITL.pending.find { |s| s.suggestion_type == "capture_quality_mismatch" }
       expect(suggestion).not_to be_nil
-      expect(suggestion.description).to include("face_angle")
+      expect(suggestion.description).to include("face_angle_upward")
       expect(suggestion.payload["checks"]).to include("face_detected" => true)
     end
 

@@ -131,6 +131,16 @@ module YouCam
       raise YouCam::ApiError, "No image URL provided for #{feature}" if image_url.blank?
 
       bytes, content_type = download(image_url)
+
+      # Checked here rather than by the engine: skin-tone-analysis takes jpg
+      # only, and finding that out from the API costs a download, a File API
+      # registration and an upload before returning something unclassifiable.
+      unless FaceQuality.format_supported?(content_type, feature: feature)
+        raise FaceQualityError.new(
+          "#{feature} does not accept #{content_type}", reason: :unsupported_format
+        )
+      end
+
       file_name = File.basename(URI.parse(image_url).path.presence || "image")
       file_name = "#{file_name}.jpg" unless file_name.include?(".")
 
@@ -166,7 +176,12 @@ module YouCam
       end
 
       body = res.body.to_s
-      raise YouCam::ApiError, "Source image exceeds #{MAX_IMAGE_BYTES} bytes: #{image_url}" if body.bytesize > MAX_IMAGE_BYTES
+      # A face-quality reason rather than a bare ApiError, so the shopper is
+      # told what to change instead of seeing a generic failure.
+      if body.bytesize > MAX_IMAGE_BYTES
+        raise FaceQualityError.new("Source image exceeds #{MAX_IMAGE_BYTES} bytes: #{image_url}",
+                                   reason: :image_too_large)
+      end
 
       [body, normalise_content_type(res["content-type"])]
     end

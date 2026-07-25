@@ -7,13 +7,21 @@ RSpec.describe YouCam::FaceQuality do
   # inventing codes, then by adopting the Skin Analysis family for a client that
   # mostly talks to Facial Color Tones.
   describe "Facial Color Tones — the engine the styling pipeline depends on" do
+    # All eleven documented codes. The list is exhaustive on purpose: an
+    # unclassified code degrades to "something went wrong", which is exactly the
+    # outcome this class exists to avoid.
     {
-      "error_face_angle_upward"       => :face_angle,
-      "error_face_angle_leftward"     => :face_angle,
-      "error_face_not_forward_facing" => :not_forward_facing,
-      "error_face_position_invalid"   => :face_position_invalid,
-      "error_face_position_too_small" => :face_too_small,
-      "error_below_min_image_size"    => :image_too_small
+      "error_below_min_image_size"          => :image_too_small,
+      "error_face_position_invalid"         => :face_position_invalid,
+      "error_face_position_too_small"       => :face_too_small,
+      "error_face_position_out_of_boundary" => :face_out_of_bound,
+      "error_face_not_forward_facing"       => :not_forward_facing,
+      "error_face_angle_upward"             => :face_angle_upward,
+      "error_face_angle_downward"           => :face_angle_downward,
+      "error_face_angle_leftward"           => :face_angle_leftward,
+      "error_face_angle_rightward"          => :face_angle_rightward,
+      "error_face_angle_left_tilt"          => :face_tilt_left,
+      "error_face_angle_right_tilt"         => :face_tilt_right
     }.each do |code, reason|
       it "recognises #{code}" do
         expect(described_class.classify(code)).to eq(reason)
@@ -30,7 +38,7 @@ RSpec.describe YouCam::FaceQuality do
     # This is what face_angle_strictness_level governs, so these are the ones
     # worth re-running at a looser level.
     it "offers to retry only the orientation family" do
-      %i[face_angle not_forward_facing face_position_invalid].each do |reason|
+      (described_class::ANGLE_REASONS + [:face_angle]).each do |reason|
         expect(described_class.retryable?(reason)).to be(true), "#{reason} should be retryable"
       end
       %i[face_too_small image_too_small image_too_large lighting_dark].each do |reason|
@@ -60,11 +68,36 @@ RSpec.describe YouCam::FaceQuality do
     end
   end
 
+  # The whole point of keeping the six angle codes distinct: the engine already
+  # knows WHICH WAY the head is turned, so the shopper gets a correction rather
+  # than "try again".
   describe "guidance" do
     it "quotes the documented threshold back to the shopper" do
       expect(described_class.guidance_for(:face_too_small)).to include("60%")
-      expect(described_class.guidance_for(:face_angle)).to include("de frente")
       expect(described_class.guidance_for(:not_forward_facing)).to include("directamente")
+    end
+
+    it "tells the shopper which way to move, per direction" do
+      expect(described_class.guidance_for(:face_angle_upward)).to include("Bajá")
+      expect(described_class.guidance_for(:face_angle_downward)).to include("Subí")
+      expect(described_class.guidance_for(:face_angle_leftward)).to include("derecha")
+      expect(described_class.guidance_for(:face_angle_rightward)).to include("izquierda")
+    end
+
+    it "gives every documented code a correction to show" do
+      described_class::ERROR_CODES.each_value do |reason|
+        expect(described_class.guidance_for(reason)).to be_present, "#{reason} has no guidance"
+      end
+    end
+
+    # Opposite codes must not share wording, or the advice sends the shopper the
+    # wrong way half the time.
+    it "does not give opposite directions the same advice" do
+      [%i[face_angle_upward face_angle_downward],
+       %i[face_angle_leftward face_angle_rightward],
+       %i[face_tilt_left face_tilt_right]].each do |a, b|
+        expect(described_class.guidance_for(a)).not_to eq(described_class.guidance_for(b))
+      end
     end
   end
 
@@ -195,6 +228,16 @@ RSpec.describe "#{YouCam::FaceQuality} capture-time verdicts" do
 
     it "is not a mismatch when the SDK had already flagged the same family" do
       expect(YouCam::FaceQuality.mismatch?(checks("faceangle" => "notgood"), :face_angle)).to be(false)
+      # The Kit cannot name a direction; the engine can. Still the same family.
+      expect(YouCam::FaceQuality.mismatch?(checks("faceangle" => "notgood"), :face_angle_upward)).to be(false)
+      expect(YouCam::FaceQuality.mismatch?(checks("frontal" => "notgood"), :face_tilt_right)).to be(false)
+    end
+
+    # Complaining about something else is not agreement. Our capture gate still
+    # released a photo this engine refuses for a reason it never checked.
+    it "is a mismatch when the SDK objected to an unrelated dimension" do
+      expect(YouCam::FaceQuality.mismatch?(checks("lighting" => "notgood"), :face_angle_leftward)).to be(true)
+      expect(YouCam::FaceQuality.mismatch?(checks("faceangle" => "notgood"), :face_too_small)).to be(true)
     end
 
     it "is never a mismatch when the engine accepted the photo" do
@@ -216,5 +259,43 @@ RSpec.describe "Non-face failures", type: :model do
       expect(YouCam::FaceQuality.classify(message)).to be_nil,
         "expected #{message.inspect} not to be classified as a face problem"
     end
+  end
+end
+
+# The documented traps of the File API, checked before a unit is spent.
+RSpec.describe YouCam::RealClient, "pre-flight checks" do
+  # The key is read from the environment by the constructor.
+  around { |example| ClimateControl.modify(YOUCAM_API: "test-key") { example.run } }
+
+  subject(:client) { described_class.new }
+
+  # "Supported Formats: jpg/jpeg" for AI Facial Color Tones Analyzer. Finding
+  # this out from the engine costs a download, a registration and an upload.
+  it "refuses a PNG for tone analysis without calling the API" do
+    allow(client).to receive(:download).and_return(["\x89PNG".b, "image/png"])
+    expect(client).not_to receive(:post_json)
+
+    expect { client.facial_color_tones(image_url: "https://example.com/s.png") }
+      .to raise_error(YouCam::FaceQualityError) { |e|
+        expect(e.reason).to eq(:unsupported_format)
+        expect(e.guidance).to include("JPG")
+      }
+  end
+
+  it "still accepts a JPEG for tone analysis" do
+    allow(client).to receive(:download).and_return(["jpeg-bytes".b, "image/jpeg"])
+    allow(client).to receive(:post_json).and_raise(YouCam::ApiError, "stop here")
+
+    expect { client.facial_color_tones(image_url: "https://example.com/s.jpg") }
+      .to raise_error(YouCam::ApiError, /stop here/)
+  end
+
+  # "< 10MB" — reported as something the shopper can act on.
+  it "reports an oversized image as a face-quality reason" do
+    allow(client).to receive(:download)
+      .and_raise(YouCam::FaceQualityError.new("too big", reason: :image_too_large))
+
+    expect { client.facial_color_tones(image_url: "https://example.com/huge.jpg") }
+      .to raise_error(YouCam::FaceQualityError) { |e| expect(e.reason).to eq(:image_too_large) }
   end
 end

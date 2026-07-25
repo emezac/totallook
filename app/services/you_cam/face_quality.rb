@@ -31,8 +31,11 @@ module YouCam
     # Per-feature frame rules. They genuinely differ — Facial Color Tones
     # accepts far smaller images than Skin Analysis, and only takes JPEG.
     SPECS = {
+      # "long side <= 4096, single person only… jpg/jpeg… < 10MB". Images with
+      # a side over 1080px are resized by the API for analysis.
       "skin-tone-analysis" => { min_side: 320,  max_long_side: 4096,
-                                formats: %w[image/jpeg image/jpg] },
+                                formats: %w[image/jpeg image/jpg],
+                                max_bytes: 10 * 1024 * 1024, single_person: true },
       "skin-analysis"      => { min_side: 480,  max_long_side: 4096,
                                 formats: %w[image/jpeg image/jpg image/png] },
       "skin-analysis-hd"   => { min_side: 1080, max_long_side: 4096,
@@ -40,19 +43,35 @@ module YouCam
     }.freeze
     DEFAULT_FEATURE = "skin-tone-analysis"
 
-    # Documented codes. Matched on the code itself so a change in the
-    # surrounding message text cannot silently break classification.
+    # The eleven documented codes, each kept distinct.
     #
-    # The angle family is the reason the strictness ladder exists: those are the
-    # rejections face_angle_strictness_level relaxes.
+    # The six angle codes deserve their own reasons rather than one bucket: the
+    # engine has already worked out WHICH WAY the head is turned, and says so
+    # ("angled too far upward — slightly tilt head down"). Collapsing them into
+    # a generic :face_angle throws away the one thing that lets us tell a
+    # shopper what to change instead of "try again".
     TONE_CODES = {
-      "error_face_angle"             => :face_angle,   # _upward, _downward, _leftward…
-      "error_face_not_forward_facing" => :not_forward_facing,
-      "error_face_position_invalid"  => :face_position_invalid,
-      "error_face_position_too_small" => :face_too_small,
-      "error_below_min_image_size"   => :image_too_small
+      "error_face_angle_upward"     => :face_angle_upward,
+      "error_face_angle_downward"   => :face_angle_downward,
+      "error_face_angle_leftward"   => :face_angle_leftward,
+      "error_face_angle_rightward"  => :face_angle_rightward,
+      "error_face_angle_left_tilt"  => :face_tilt_left,
+      "error_face_angle_right_tilt" => :face_tilt_right,
+      "error_face_not_forward_facing"       => :not_forward_facing,
+      "error_face_position_out_of_boundary" => :face_out_of_bound,
+      "error_face_position_invalid"         => :face_position_invalid,
+      "error_face_position_too_small"       => :face_too_small,
+      "error_below_min_image_size"          => :image_too_small
     }.freeze
 
+    # Every rejection the head's orientation can explain. This is precisely
+    # what face_angle_strictness_level governs, so it is also the set the
+    # strictness ladder can retry.
+    ANGLE_REASONS = %i[face_angle_upward face_angle_downward face_angle_leftward
+                       face_angle_rightward face_tilt_left face_tilt_right
+                       not_forward_facing face_position_invalid].freeze
+
+    # The other engine this client talks to. Same shape, different prefix.
     SKIN_ANALYSIS_CODES = {
       "error_src_face_too_small"    => :face_too_small,
       "error_src_face_out_of_bound" => :face_out_of_bound,
@@ -65,12 +84,20 @@ module YouCam
     ERROR_CODES = TONE_CODES.merge(SKIN_ANALYSIS_CODES)
                             .sort_by { |code, _| -code.length }.to_h.freeze
 
-    # What a looser face_angle_strictness_level can plausibly rescue: the
-    # orientation of the head. Nothing else — a face filling too little of the
-    # frame is still too small at `flexible`.
-    RETRYABLE = %i[face_angle not_forward_facing face_position_invalid].freeze
+    # Nothing outside the orientation family is worth re-running: a face
+    # filling too little of the frame is still too small at `flexible`.
+    RETRYABLE = ANGLE_REASONS
 
+    # Each angle code carries its own correction, mirroring the engine's own
+    # wording. This is the difference between "no pudimos leer tu foto" and
+    # "bajá un poco la barbilla".
     GUIDANCE = {
+      face_angle_upward:     "Bajá un poco la barbilla: la cara está muy inclinada hacia arriba.",
+      face_angle_downward:   "Subí un poco la barbilla: la cara está muy inclinada hacia abajo.",
+      face_angle_leftward:   "Girá la cabeza un poco a tu derecha.",
+      face_angle_rightward:  "Girá la cabeza un poco a tu izquierda.",
+      face_tilt_left:        "Enderezá la cabeza: está ladeada hacia la izquierda.",
+      face_tilt_right:       "Enderezá la cabeza: está ladeada hacia la derecha.",
       face_angle:            "Mirá de frente a la cámara, sin inclinar ni girar la cabeza.",
       not_forward_facing:    "Mirá directamente a la cámara.",
       face_position_invalid: "Centrá el rostro y que se vea completo, de frente.",
@@ -104,6 +131,8 @@ module YouCam
                        "outofboundary" => :face_position_invalid,
                        "notgood" => :face_position_invalid },
       "frontal"   => { "notgood" => :not_forward_facing },
+      # The Camera Kit reports a single faceangle verdict with no direction, so
+      # this stays the generic reason; only the engine can say which way.
       "faceangle" => { "notgood" => :face_angle },
       "lighting"  => { "notgood" => :lighting_dark },
       "nakedeye"  => { "notgood" => :eyes_closed }
@@ -120,7 +149,11 @@ module YouCam
       nil
     end
 
-    def retryable?(reason) = RETRYABLE.include?(reason)
+    def retryable?(reason) = RETRYABLE.include?(reason) || reason == :face_angle
+
+    # Is this rejection about how the head is oriented? Used to decide whether
+    # a looser strictness level is worth an extra task.
+    def angle?(reason) = ANGLE_REASONS.include?(reason) || reason == :face_angle
     def guidance_for(reason) = GUIDANCE[reason]
 
     def spec_for(feature) = SPECS.fetch(feature.to_s, SPECS.fetch(DEFAULT_FEATURE))
@@ -148,10 +181,18 @@ module YouCam
 
     # True when capture time and analysis time disagree: the Kit released the
     # photo, the engine then refused it.
+    #
+    # Compared per family, not merely "did the SDK complain about anything".
+    # The Kit objecting to the lighting while the engine rejects the angle is
+    # still a disagreement about the angle — the signal worth escalating is
+    # "our capture gate passed something this engine won't take".
     def mismatch?(checks, engine_reason)
       return false if engine_reason.nil?
 
-      issues_from_checks(checks).empty?
+      issues = issues_from_checks(checks)
+      return true if issues.empty?
+
+      angle?(engine_reason) ? issues.none? { |issue| angle?(issue) } : !issues.include?(engine_reason)
     end
 
     def ladder(from: DEFAULT_STRICTNESS, floor: nil)
