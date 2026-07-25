@@ -7,10 +7,15 @@
 // than "validated". Nothing pretends to a guarantee it did not make.
 export const SDK_NAME = "browser-camera"
 
-const MIN_LONG_SIDE = 1080     // HD floor for skin analysis
-const MIN_FACE_RATIO = 0.15    // face should fill a reasonable part of the frame
+// Documented thresholds, not guesses:
+//   "The width of the face needs to be greater than 60% of the width of the
+//    image" (recommended range 60–80%).
+//   Minimum SHORT side: 480px for SD, 1080px for HD. The API resizes anything
+//   over 2560px on the long side, so that is a hint rather than a limit.
+const MIN_FACE_WIDTH_RATIO = 0.60
+const MIN_SHORT_SIDE = { sd: 480, hd: 1080 }
 
-export async function capture({ mount, timeoutMs = 120000 }) {
+export async function capture({ mount, tier = "sd", timeoutMs = 120000 }) {
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { facingMode: "user", width: { ideal: 1920 }, height: { ideal: 1080 } }
   })
@@ -30,7 +35,7 @@ export async function capture({ mount, timeoutMs = 120000 }) {
     canvas.height = video.videoHeight
     canvas.getContext("2d").drawImage(video, 0, 0)
 
-    const checks = await runChecks(canvas)
+    const checks = await runChecks(canvas, tier)
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"))
 
     return {
@@ -39,7 +44,8 @@ export async function capture({ mount, timeoutMs = 120000 }) {
         sdk: SDK_NAME,
         // Only a real face check earns `passed`. Without FaceDetector this is
         // false, and the server records the capture as unverified.
-        passed: checks.face_detected === true && checks.resolution_ok && checks.face_ratio_ok,
+        passed: checks.face_detected === true && checks.resolution_ok &&
+                checks.face_width_ok && checks.exposure_ok,
         checks,
         captured_at: new Date().toISOString()
       }
@@ -50,14 +56,20 @@ export async function capture({ mount, timeoutMs = 120000 }) {
   }
 }
 
-async function runChecks(canvas) {
-  const longSide = Math.max(canvas.width, canvas.height)
+async function runChecks(canvas, tier) {
+  // The engine measures the SHORT side, not the long one — a wide landscape
+  // frame can be large overall and still be rejected.
+  const shortSide = Math.min(canvas.width, canvas.height)
   const checks = {
     width: canvas.width,
     height: canvas.height,
-    resolution_ok: longSide >= MIN_LONG_SIDE,
+    tier,
+    resolution_ok: shortSide >= (MIN_SHORT_SIDE[tier] || MIN_SHORT_SIDE.sd),
+    portrait: canvas.height >= canvas.width,   // the vendor recommends portrait
     brightness: averageBrightness(canvas)
   }
+  // error_lighting_dark is a real engine rejection, so check it here where it
+  // costs nothing instead of spending a unit to be told.
   checks.exposure_ok = checks.brightness > 40 && checks.brightness < 225
 
   if (!("FaceDetector" in window)) {
@@ -73,8 +85,9 @@ async function runChecks(canvas) {
     checks.face_detected = faces.length === 1
     if (faces.length === 1) {
       const box = faces[0].boundingBox
-      checks.face_ratio = +(Math.max(box.width, box.height) / longSide).toFixed(3)
-      checks.face_ratio_ok = checks.face_ratio >= MIN_FACE_RATIO
+      // Width against width: that is the documented comparison.
+      checks.face_width_ratio = +(box.width / canvas.width).toFixed(3)
+      checks.face_width_ok = checks.face_width_ratio > MIN_FACE_WIDTH_RATIO
     }
   } catch (error) {
     checks.detector = `error: ${error.message}`

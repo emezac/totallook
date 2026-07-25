@@ -94,9 +94,9 @@ export default class extends Controller {
   explain(checks = {}) {
     if (checks.face_detected === false) return "No detectamos un rostro. Mirá de frente a la cámara."
     if (checks.faces > 1) return "Detectamos más de un rostro; que salga una sola persona."
-    if (checks.face_ratio_ok === false) return "Acercate: el rostro debe ocupar más del encuadre."
+    if (checks.face_width_ok === false) return "Acercate: el rostro debe ocupar más del 60% del ancho de la foto."
     if (checks.resolution_ok === false) return "La cámara está en baja resolución."
-    if (checks.exposure_ok === false) return "Buscá luz más pareja, sin contraluz."
+    if (checks.exposure_ok === false) return "Buscá un ambiente bien iluminado, con luz pareja y sin contraluz."
     if (checks.face_detected === null) return "Tu navegador no puede verificar el rostro; revisá la foto antes de enviarla."
     return null
   }
