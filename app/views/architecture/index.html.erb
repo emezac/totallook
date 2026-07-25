@@ -33,7 +33,9 @@
   </div>
   <div class="cell">
     <div class="v"><%= @memories_count %></div>
-    <div class="k">1536d memories</div>
+    <%# On-demand vectorisation is the point of the memory layer, so say how
+        many actually carry a vector rather than implying all of them do. %>
+    <div class="k">memories · <%= @embedded_count %> vectorised</div>
   </div>
 </div>
 
@@ -293,10 +295,10 @@
           <text class="dg-title" x="694" y="634">PostgreSQL + pgvector</text>
           <text class="dg-sub" x="694" y="658">SkinProfile · VTOResult</text>
           <text class="dg-sub" x="694" y="676">TotalLookRecommendation</text>
-          <text class="dg-sub" x="694" y="700">agentkit_memories · ivfflat</text>
+          <text class="dg-sub" x="694" y="700">agentkit_memories · hnsw</text>
           <text class="dg-sub" x="694" y="718">Per-tenant isolation</text>
           <rect class="dg-chip" x="694" y="730" width="132" height="20" rx="3" />
-          <text class="dg-chip-text" x="704" y="744">EMBEDDING 1536d</text>
+          <text class="dg-chip-text" x="704" y="744">EMBEDDING <%= @embedding_dims %>d</text>
         </g>
 
         <g aria-label="Memory consolidation">
@@ -552,7 +554,7 @@
           <tr><td><code>skin_profiles</code></td><td>Colour analysis output plus the raw YouCam response</td></tr>
           <tr><td><code>vto_results</code></td><td>Virtual try-on image and <code>fit_confidence</code></td></tr>
           <tr><td><code>total_look_recommendations</code></td><td>Joins consumer, garment, profile, VTO and status</td></tr>
-          <tr><td><code>agentkit_memories</code></td><td>1536-dimension embeddings with an ivfflat index</td></tr>
+          <tr><td><code>agentkit_memories</code></td><td><%= @embedding_dims %>-dimension embeddings with an HNSW index</td></tr>
           <tr><td><code>agentkit_agent_logs</code></td><td>Tokens, cost and duration of every invocation</td></tr>
           <tr><td><code>agentkit_agent_suggestions</code></td><td>Human review queue</td></tr>
         </tbody>

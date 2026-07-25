@@ -39,6 +39,10 @@ Agentkit.configure do |config|
   # styling API gets useful recall without a vector per diagnosis.
   config.memory.level               = :hybrid
   config.memory.embedding.model     = "text-embedding-v3"
+  # DashScope's v3 accepts only [512, 768, 1024]. The gem defaults to 1536,
+  # which is OpenAI's shape and which this engine rejects outright — so every
+  # vector write failed silently until the first batch flush.
+  config.memory.embedding.dimensions = 1024
   config.memory.embedding.policy    = :on_promotion  # only insights/patterns get a vector
   config.memory.embedding.dedupe    = true           # identical observations are frequent here
   config.memory.query.cache         = true

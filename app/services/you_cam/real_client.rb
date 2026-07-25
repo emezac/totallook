@@ -22,7 +22,7 @@ module YouCam
   #
   # AI Clothes (cloth-v3) additionally accepts public image URLs via
   # src_file_url / ref_file_url, so garment try-on skips steps 2 entirely.
-  class RealClient < Base
+  class RealClient < Client
     BASE        = ENV.fetch("YOUCAM_BASE_URL", "https://yce-api-01.makeupar.com")
     API_VERSION = "v2.0"
 

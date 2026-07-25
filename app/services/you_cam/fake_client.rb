@@ -11,7 +11,7 @@ module YouCam
   # hex colours the way the Facial Color Tones Analyzer does, then runs them
   # through the same ColorTheory interpretation as RealClient. So the undertone
   # and palette seen in fake mode are computed, not invented.
-  class FakeClient < Base
+  class FakeClient < Client
     # Representative measured skin tones spanning the ITA range, from very
     # light cool to deep warm.
     SKIN_TONES = %w[#f4d9c8 #e8b98f #d9a679 #b9947c #a4713f #7a4a2b #4d2f1c].freeze

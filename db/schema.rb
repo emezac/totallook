@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_25_032122) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_25_104413) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -240,7 +240,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_25_032122) do
     t.datetime "created_at", null: false
     t.bigint "derived_from_memory_id"
     t.bigint "duplicate_of_id"
-    t.vector "embedding", limit: 1536
+    t.vector "embedding", limit: 1024
     t.integer "embedding_dims"
     t.string "embedding_model"
     t.string "embedding_status", default: "none"
@@ -266,7 +266,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_25_032122) do
     t.index ["confidence"], name: "index_agentkit_memories_on_confidence"
     t.index ["content"], name: "index_agentkit_memories_on_content", opclass: :gin_trgm_ops, using: :gin
     t.index ["derived_from_memory_id"], name: "index_agentkit_memories_on_derived_from_memory_id"
-    t.index ["embedding"], name: "idx_agentkit_memories_embedding", opclass: :vector_cosine_ops, where: "(embedding IS NOT NULL)", using: :hnsw
+    t.index ["embedding"], name: "idx_agentkit_memories_embedding", opclass: :vector_cosine_ops, using: :hnsw
     t.index ["memory_type"], name: "index_agentkit_memories_on_memory_type"
     t.index ["ontological_type"], name: "index_agentkit_memories_on_ontological_type"
     t.index ["search_vector"], name: "index_agentkit_memories_on_search_vector", using: :gin
