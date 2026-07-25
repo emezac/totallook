@@ -24,6 +24,9 @@ class StylingVTOAgent < ApplicationAgent
       raw_youcam_response: result
     )
 
+    # Immediately, while the engine's pre-signed link is still alive.
+    vto.capture_image!
+
     memorize!(
       "Consumer #{consumer.id} tried on #{garment.name} (SKU #{garment.sku}): " \
       "fit confidence #{vto.fit_confidence}.",
@@ -33,5 +36,38 @@ class StylingVTOAgent < ApplicationAgent
     )
 
     vto
+  rescue YouCam::TryOnError => e
+    record_try_on_failure(garment, e)
+    raise
+  end
+
+  private
+
+  # Half of these failures are the store's, not the shopper's. A product photo
+  # that shows half a garment for a full-body try-on will fail for every single
+  # shopper who asks, and no amount of retaking their selfie fixes it — so the
+  # ones an operator can act on become an alert against the SKU.
+  def record_try_on_failure(garment, error)
+    Agentkit::Telemetry.emit(
+      "totallook.vto.failed",
+      dims: { reason: error.reason, category: error.category, sku: garment.sku,
+              actor: error.operator? ? "operator" : "shopper" },
+      measures: { count: 1 }
+    )
+
+    return unless error.operator?
+
+    suggest!(
+      type: "vto_catalogue_problem",
+      title: "La imagen de #{garment.name} no sirve para try-on",
+      description: "#{error.guidance} (SKU #{garment.sku}, categoría #{error.category})",
+      priority: "medium",
+      suggestable: garment,
+      # Per garment and reason: it fails identically for everyone until the
+      # photo is replaced.
+      idempotency_key: "vto_catalogue:#{garment.id}:#{error.reason}",
+      payload: { "garment_id" => garment.id, "sku" => garment.sku,
+                 "reason" => error.reason.to_s, "category" => error.category }
+    )
   end
 end

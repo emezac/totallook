@@ -91,7 +91,7 @@
             <div class="look-figure">
               <div class="ph"><%= vto ? "VTO unavailable" : "No try-on" %></div>
               <% if vto&.try_on_image_url.present? %>
-                <img src="<%= vto.try_on_image_url %>" alt="Virtual try-on of <%= rec.garment&.name %>"
+                <img src="<%= url_for(vto.displayable_image) %>" alt="Virtual try-on of <%= rec.garment&.name %>"
                      loading="lazy" onerror="this.closest('.look-figure')?.classList.add('img-failed'); this.remove()" />
                 <span class="stamp">VTO</span>
               <% elsif rec.garment&.image_url.present? %>

@@ -144,7 +144,7 @@
       <article class="look">
         <div class="look-figure">
           <div class="ph">No image</div>
-          <% image = vto&.try_on_image_url.presence || rec.garment&.image_url %>
+          <% image = vto ? url_for(vto.displayable_image) : rec.garment&.image_url %>
           <% if image.present? %>
             <img src="<%= image %>" alt="<%= rec.garment&.name %>" loading="lazy" onerror="this.closest('.look-figure')?.classList.add('img-failed'); this.remove()" />
             <span class="stamp"><%= vto&.try_on_image_url.present? ? "VTO" : "Catalog" %></span>

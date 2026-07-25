@@ -110,7 +110,7 @@ module Api
           status:         "delivered",
           garment:        garment.as_json(only: %i[sku name category primary_color_hex image_url]),
           vto_category:   vto.raw_youcam_response["category"],
-          vto_image_url:  vto.try_on_image_url,
+          vto_image_url:  durable_vto_url(vto),
           fit_confidence: vto.fit_confidence
         }
       rescue YouCam::ApiError => e
@@ -135,7 +135,7 @@ module Api
         render json: {
           status:        recommendation.status,
           garment:       recommendation.garment.as_json(only: %i[sku name primary_color_hex image_url]),
-          vto_image_url: recommendation.vto_result&.try_on_image_url,
+          vto_image_url: durable_vto_url(recommendation.vto_result),
           rationale:     recommendation.rationale,
           skin_analyzed: recommendation.skin_profile.present?
         }
@@ -146,6 +146,16 @@ module Api
       end
 
       private
+
+      # Partners cache and re-render what we hand them, so they must not get the
+      # engine's pre-signed link — it dies two hours after the try-on. Serve our
+      # own copy when we have it.
+      def durable_vto_url(vto)
+        return nil if vto.nil?
+        return vto.try_on_image_url unless vto.image.attached?
+
+        rails_blob_url(vto.image, host: request.base_url)
+      end
 
       attr_reader :current_account
 

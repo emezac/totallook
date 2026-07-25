@@ -52,7 +52,15 @@ module YouCam
       # <= 4096, < 10MB, jpg/jpeg/png". No minimum is published.
       "2d-vto/bracelet"    => { min_side: 0, max_long_side: 4096,
                                 formats: %w[image/jpeg image/jpg image/png],
-                                max_bytes: 10 * 1024 * 1024 }
+                                max_bytes: 10 * 1024 * 1024 },
+      # Clothes try-on. The specs table recommends 512x384 and the engine
+      # REJECTS below a 128px long side — two different numbers, and only the
+      # second is a rejection. Enforcing the recommendation would refuse images
+      # the API accepts, which is the mistake the 4096 ceiling already was.
+      "cloth-v3"           => { min_side: 0, min_long_side: 128, max_long_side: 4096,
+                                formats: %w[image/jpeg image/jpg image/png],
+                                max_bytes: 10 * 1024 * 1024,
+                                recommended: "1024x768" }
     }.freeze
     DEFAULT_FEATURE = "skin-tone-analysis"
 
@@ -248,7 +256,10 @@ module YouCam
     def frame_acceptable?(width:, height:, face_width: nil, feature: DEFAULT_FEATURE)
       spec = spec_for(feature)
       return false if [width, height].min < spec[:min_side]
-      # Only enforced where the engine actually documents a ceiling.
+      # Only enforced where the engine actually documents a rejection, and on
+      # the axis it names: the face engines bound the SHORT side, cloth-v3
+      # bounds the LONG one.
+      return false if spec[:min_long_side] && [width, height].max < spec[:min_long_side]
       return false if spec[:max_long_side] && [width, height].max > spec[:max_long_side]
       return true if face_width.nil?
 

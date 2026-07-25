@@ -120,7 +120,16 @@ module YouCam
 
       payload = vto_payload(cfg, person_image_url, garment_image_url, gender)
 
-      data = run_task(cfg[:feature], **payload)
+      data = begin
+        run_task(cfg[:feature], **payload)
+      rescue YouCam::AccountError, YouCam::RateLimited
+        raise
+      rescue YouCam::ApiError => e
+        reason = TryOnFailure.classify(e.message)
+        raise e if reason.nil?
+
+        raise TryOnError.new(e.message, reason: reason, category: cfg[:category])
+      end
 
       {
         "try_on_image_url" => data.dig("results", "url"),
@@ -337,9 +346,9 @@ module YouCam
                                       retry_after: res["Retry-After"]&.to_i)
       end
 
-      if res.code == "401" || code == "Unauthorized"
+      if res.code == "401" || code == "InvalidAccessToken" || code == "Unauthorized"
         raise YouCam::AccountError.new("YouCam rejected the API key #{context}",
-                                       code: "Unauthorized", status: 401)
+                                       code: code.presence || "Unauthorized", status: 401)
       end
 
       if YouCam::AccountError::CODES.key?(code)

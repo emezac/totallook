@@ -156,7 +156,8 @@
       </div>
       <div class="feature-grid">
         <div class="feature-media">
-          <% look_img = @featured_look.vto_result&.try_on_image_url.presence || @featured_look.garment.image_url %>
+          <% vto = @featured_look.vto_result %>
+          <% look_img = vto ? url_for(vto.displayable_image) : @featured_look.garment.image_url %>
           <% if look_img.present? && !look_img.start_with?("https://fake.") %>
             <img src="<%= look_img %>" alt="<%= @featured_look.garment.name %>" loading="lazy"
                  onerror="this.closest('.feature-media').classList.add('img-failed')">

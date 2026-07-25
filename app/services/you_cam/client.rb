@@ -29,6 +29,9 @@ module YouCam
     # The documented error_code values that mean "the account cannot run this".
     CODES = {
       "CreditInsufficiency" => :credit_exhausted,
+      # The 401 body carries error: "Unauthorized" with error_code:
+      # "InvalidAccessToken". Both spellings map here so neither slips past.
+      "InvalidAccessToken"  => :invalid_api_key,
       "Unauthorized"        => :invalid_api_key
     }.freeze
 
