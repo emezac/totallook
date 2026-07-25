@@ -24,8 +24,10 @@ class StylingVTOAgent < ApplicationAgent
       raw_youcam_response: result
     )
 
-    # Immediately, while the engine's pre-signed link is still alive.
-    vto.capture_image!
+    # Out of band: the engine's link stays valid for two hours, and
+    # displayable_image falls back to it until our copy lands — so the shopper
+    # never waits for a download that the request does not need.
+    VTOImageCaptureJob.perform_later(vto.id)
 
     memorize!(
       "Consumer #{consumer.id} tried on #{garment.name} (SKU #{garment.sku}): " \

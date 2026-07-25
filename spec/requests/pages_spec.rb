@@ -97,3 +97,55 @@ RSpec.describe "Operator pages", type: :request do
     end
   end
 end
+
+# All-time stats only ever get less informative. This app carries ten failures
+# from a configuration that no longer exists — Gemini and Anthropic keys, from
+# before the v2 migration — and an unbounded count folds them into "how is it
+# going" forever. The window does not hide a recent failure; it stops a fixed
+# one being reported as current for good.
+RSpec.describe "Traceability stats window", type: :request do
+  def audit(status:, at:)
+    Agentkit::Audit.record(event_type: "llm.call", agent_name: "A", status: status)
+    Agentkit::AuditRecord.order(:id).last.update_columns(occurred_at: at)
+  end
+
+  before do
+    audit(status: "failed",    at: 40.days.ago)   # the config we already fixed
+    audit(status: "failed",    at: 40.days.ago)
+    audit(status: "completed", at: 1.hour.ago)    # how it is actually going
+  end
+
+  def stats_for(period)
+    get "/traceability", params: { period: period }
+    controller.view_assigns["stats"]
+  end
+
+  it "defaults to a recent window rather than all of history" do
+    get "/traceability"
+    expect(controller.view_assigns["period"]).to eq(TraceabilityController::DEFAULT_PERIOD)
+  end
+
+  it "excludes failures from a configuration that no longer exists" do
+    stats = stats_for("24h")
+    expect(stats[:failed]).to eq(0)
+    expect(stats[:successful]).to eq(1)
+  end
+
+  it "still shows everything when asked for it" do
+    stats = stats_for("all")
+    expect(stats[:failed]).to eq(2)
+    expect(stats[:total_invocations]).to eq(3)
+  end
+
+  it "ignores a period it does not recognise" do
+    get "/traceability", params: { period: "since-forever" }
+    expect(controller.view_assigns["period"]).to eq(TraceabilityController::DEFAULT_PERIOD)
+    expect(response).to have_http_status(:ok)
+  end
+
+  # Memories and pending reviews are states, not events — windowing them would
+  # be meaningless.
+  it "leaves state counts absolute" do
+    expect(stats_for("24h")[:memories_stored]).to eq(stats_for("all")[:memories_stored])
+  end
+end

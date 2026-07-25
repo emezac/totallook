@@ -14,6 +14,18 @@
 </div>
 
 <!-- ══════════════════════════════════ LEDGER ══════════════════════════════════ -->
+<%# All-time counts made this page lie: ten failures from a configuration that
+    no longer exists reported a 62% failure rate today. The window is stated
+    rather than assumed. %>
+<div class="period-picker">
+  <span class="period-label">Execution stats over</span>
+  <% @periods.each do |period| %>
+    <%= link_to period, traceability_path(period: period),
+                class: "period-option#{" is-active" if period == @period}",
+                "aria-current": ("true" if period == @period) %>
+  <% end %>
+</div>
+
 <div class="ledger">
   <div class="cell">
     <div class="v"><%= @stats[:total_invocations] %></div>

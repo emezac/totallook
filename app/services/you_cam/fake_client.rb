@@ -48,11 +48,17 @@ module YouCam
     end
 
     def skin_analysis(image_url:)
-      scores = RealClient::SKIN_ACTIONS.to_h { |action| [action, rand(35..95)] }
+      # Two scales, as the engine returns them — and ui_score sits ABOVE
+      # raw_score, because the vendor calibrates it upward on purpose. A fake
+      # that returned one number would let a spec pass while the real client
+      # decided on a different scale entirely.
+      raw_scores = RealClient::SKIN_ACTIONS.to_h { |action| [action, rand(30.0..95.0).round(2)] }
+      ui_scores  = raw_scores.transform_values { |raw| [(raw * 0.75 + 30).round, 100].min }
 
       {
-        "concerns" => scores.select { |_action, score| score < RealClient::SKIN_CONCERN_THRESHOLD }.keys,
-        "scores"   => scores
+        "concerns"   => raw_scores.select { |_a, raw| raw < RealClient::SKIN_CONCERN_THRESHOLD }.keys,
+        "scores"     => ui_scores,
+        "raw_scores" => raw_scores
       }
     end
   end

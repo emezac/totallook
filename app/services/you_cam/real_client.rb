@@ -32,8 +32,22 @@ module YouCam
 
     # Skin concerns we ask the engine to score.
     SKIN_ACTIONS = %w[wrinkle pore texture acne].freeze
-    # ui_score is "higher is better", so anything under this counts as a concern.
-    SKIN_CONCERN_THRESHOLD = 60
+
+    # The engine returns two numbers per concern, and the docs are unusually
+    # frank about the difference:
+    #
+    #   "ui_score … We adjust the raw scores to produce more favorable results,
+    #    acknowledging that consumers generally prefer positive evaluations
+    #    regarding their skin health."
+    #
+    # So ui_score is calibrated upward on purpose. It is the right number to
+    # SHOW someone. It is the wrong number to make a decision with: thresholding
+    # on it under-reports. Their own example has hd_moisture at raw 48.7 and ui
+    # 70 — genuinely low hydration that a threshold of 60 on ui_score would miss
+    # entirely, and low hydration is exactly what a routine should address.
+    #
+    # Both are kept. The decision uses raw, the display uses ui.
+    SKIN_CONCERN_THRESHOLD = Integer(ENV.fetch("SKIN_CONCERN_THRESHOLD", 60))
 
     # Polling schedule.
     #
@@ -101,11 +115,16 @@ module YouCam
       output  = Array(data.dig("results", "output"))
 
       # v2.1 returns the scores inline; handle both shapes.
-      scores = output.to_h { |item| [item["type"], item["ui_score"]] }
+      ui_scores  = output.to_h { |item| [item["type"], item["ui_score"]] }
+      raw_scores = output.to_h { |item| [item["type"], item["raw_score"]] }
 
       {
-        "concerns"     => scores.select { |_type, score| score.to_i < SKIN_CONCERN_THRESHOLD }.keys,
-        "scores"       => scores,
+        # Decided on raw_score, which is the uncalibrated number. Falls back to
+        # ui_score for any concern the engine reported without one.
+        "concerns"     => concerns_from(raw_scores, ui_scores),
+        # What the shopper sees stays the friendlier scale.
+        "scores"       => ui_scores,
+        "raw_scores"   => raw_scores,
         "analysed"     => SKIN_ACTIONS,
         "archive_url"  => data.dig("results", "url")
       }
@@ -142,6 +161,13 @@ module YouCam
     # Back-compat: clothing-only entry point.
     def apparel_vto(person_image_url:, garment_image_url:)
       try_on(category: "cloth", person_image_url: person_image_url, garment_image_url: garment_image_url)
+    end
+
+    def concerns_from(raw_scores, ui_scores)
+      ui_scores.keys.select do |type|
+        score = raw_scores[type] || ui_scores[type]
+        score.to_f < SKIN_CONCERN_THRESHOLD
+      end
     end
 
     private
