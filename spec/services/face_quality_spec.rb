@@ -417,3 +417,80 @@ RSpec.describe "#{YouCam::FaceQuality} virtual try-on failures" do
     end
   end
 end
+
+# The engine's own failure enum, which only the published OpenAPI bundle lists
+# — none of the prose pages mention it.
+RSpec.describe "#{YouCam::FaceQuality} engine failures" do
+  # These are the shopper's to fix.
+  {
+    "error_no_face"      => :no_face,
+    "error_pose"         => :face_angle,
+    "error_face_parsing" => :face_not_parsable,
+    "exceed_max_filesize" => :image_too_large,
+    "error_decode_image" => :unsupported_format
+  }.each do |code, reason|
+    it "recognises #{code}" do
+      expect(YouCam::FaceQuality.classify(code)).to eq(reason)
+      expect(YouCam::FaceQuality.guidance_for(reason)).to be_present
+    end
+  end
+
+  # error_pose IS the head's orientation, which is exactly what
+  # face_angle_strictness_level relaxes — so it is worth another attempt, and
+  # nothing else in this family is.
+  it "retries the pose and nothing else" do
+    expect(YouCam::FaceQuality.retryable?(YouCam::FaceQuality.classify("error_pose"))).to be(true)
+    %w[error_no_face error_face_parsing exceed_max_filesize].each do |code|
+      expect(YouCam::FaceQuality.retryable?(YouCam::FaceQuality.classify(code))).to be(false)
+    end
+  end
+
+  it "keeps a content rejection out of the framing advice" do
+    reason = YouCam::FaceQuality.classify("error_nsfw_content_detected")
+    expect(reason).to eq(:content_rejected)
+    expect(YouCam::FaceQuality.retryable?(reason)).to be(false)
+    expect(YouCam::FaceQuality.guidance_for(reason)).not_to match(/cámara|barbilla|ángulo/i)
+  end
+
+  # Ours or theirs, not the shopper's. An expired image URL is not something a
+  # better selfie fixes, and saying so would send them after the wrong thing.
+  it "leaves infrastructure failures unclassified" do
+    %w[error_download_image error_download_mask error_decode_mask error_inference
+       error_upload invalid_parameter unknown_internal_error].each do |code|
+      expect(YouCam::FaceQuality.classify(code)).to be_nil, "#{code} should stay unclassified"
+    end
+  end
+end
+
+# The task envelope carries the failure in either of two fields.
+RSpec.describe YouCam::RealClient, "reading a failed task" do
+  around { |example| ClimateControl.modify(YOUCAM_API: "k") { example.run } }
+
+  subject(:client) { described_class.new }
+
+  def reason(data) = client.send(:error_reason, data)
+
+  it "reads the code from error_message when error is null" do
+    expect(reason({ "error" => nil, "error_message" => "error_pose" })).to eq("error_pose")
+  end
+
+  it "still prefers error when it is set" do
+    expect(reason({ "error" => "error_no_face", "error_message" => "something else" }))
+      .to eq("error_no_face")
+  end
+
+  it "digs into a structured error" do
+    expect(reason({ "error" => { "error_code" => "error_pose" } })).to eq("error_pose")
+  end
+
+  it "says so plainly when the envelope carries nothing" do
+    expect(reason({ "task_status" => "error" })).to eq("unknown error")
+  end
+
+  # The point of all of it: a code buried in error_message still reaches the
+  # shopper as advice rather than as a blank failure.
+  it "lets guidance survive the round trip" do
+    expect(YouCam::FaceQuality.classify(reason({ "error_message" => "error_pose" })))
+      .to eq(:face_angle)
+  end
+end

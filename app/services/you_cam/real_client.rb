@@ -356,12 +356,23 @@ module YouCam
       nil
     end
 
+    # The task envelope carries BOTH `error` (nullable) and `error_message`.
+    # Reading only the first meant that whenever the engine put the code in the
+    # second, we reported "unknown error" — and the classifier, handed that
+    # string, could offer the shopper no guidance at all. Every engine-side
+    # face rejection would have degraded to a blank failure.
     def error_reason(data)
-      error = data["error"]
-      return "unknown error" if error.blank?
-      return error if error.is_a?(String)
+      candidates = [data["error"], data["error_message"], data["error_code"]]
 
-      error["message"] || error["error_code"] || error.inspect
+      candidates.each do |error|
+        next if error.blank?
+        return error if error.is_a?(String)
+
+        detail = error["message"] || error["error_code"] || error["error"]
+        return detail.presence || error.inspect
+      end
+
+      "unknown error"
     end
 
     # The engine does not return a fit score, so we derive a usable signal:

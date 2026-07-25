@@ -94,6 +94,34 @@ module YouCam
                        face_angle_rightward face_tilt_left face_tilt_right
                        not_forward_facing face_position_invalid].freeze
 
+    # The engine's own failure enum, from the published OpenAPI bundle rather
+    # than the prose pages — which never listed it. Most of these are ours or
+    # theirs and stay unclassified so they keep their own identity; only the
+    # ones a shopper can actually act on are mapped.
+    #
+    #   error_no_face       no face at all. No strictness level conjures one.
+    #   error_pose          the head's orientation — precisely what
+    #                       face_angle_strictness_level governs, so retryable.
+    #                       The enum carries no direction, unlike the file
+    #                       validation codes.
+    #   error_face_parsing  a face was found and could not be read: hair, a
+    #                       hand, glasses, heavy shadow across it.
+    #
+    # Deliberately NOT mapped: error_download_image (the engine could not fetch
+    # OUR url — an expired link is not the shopper's fault), error_decode_mask,
+    # error_inference, error_upload, invalid_parameter, unknown_internal_error.
+    # Dressing those up as face quality is the exact mistake this module exists
+    # to prevent.
+    ENGINE_CODES = {
+      "error_no_face"               => :no_face,
+      "error_pose"                  => :face_angle,
+      "error_face_parsing"          => :face_not_parsable,
+      "error_decode_image"          => :unsupported_format,
+      "exceed_max_filesize"         => :image_too_large,
+      "error_nsfw_content_detected" => :content_rejected,
+      "exceed_nsfw_retry_limits"    => :content_rejected
+    }.freeze
+
     # The other engine this client talks to. Same shape, different prefix.
     SKIN_ANALYSIS_CODES = {
       "error_src_face_too_small"    => :face_too_small,
@@ -104,7 +132,7 @@ module YouCam
 
     # Longest first, so error_face_position_too_small is not shadowed by
     # error_face_position_invalid's shorter prefix.
-    ERROR_CODES = TONE_CODES.merge(SKIN_ANALYSIS_CODES)
+    ERROR_CODES = TONE_CODES.merge(SKIN_ANALYSIS_CODES).merge(ENGINE_CODES)
                             .sort_by { |code, _| -code.length }.to_h.freeze
 
     # Nothing outside the orientation family is worth re-running: a face
@@ -124,6 +152,8 @@ module YouCam
       face_angle:            "Mirá de frente a la cámara, sin inclinar ni girar la cabeza.",
       not_forward_facing:    "Mirá directamente a la cámara.",
       face_position_invalid: "Centrá el rostro y que se vea completo, de frente.",
+      face_not_parsable:     "Despejá el rostro: sin pelo, manos ni sombras fuertes sobre la cara.",
+      content_rejected:      "No pudimos usar esta foto. Probá con otra selfie.",
       face_too_small:        "Acercate: el rostro debe ocupar más del 60% del ancho de la foto.",
       face_out_of_bound:     "Centrá el rostro; parte de la cara queda fuera del encuadre.",
       lighting_dark:         "Buscá un ambiente bien iluminado, con luz pareja y sin contraluz.",
