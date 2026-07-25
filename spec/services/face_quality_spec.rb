@@ -85,3 +85,58 @@ RSpec.describe SkinCapture do
     expect(capture.errors.full_messages.to_sentence).to include("image")
   end
 end
+
+# The Camera Kit and the analysis engine now speak one vocabulary. That is what
+# makes "the SDK approved it and the engine refused it" a comparable pair rather
+# than two unrelated error strings.
+RSpec.describe "#{YouCam::FaceQuality} capture-time verdicts" do
+  # The shape read from the shipped SDK bundle.
+  def checks(**overrides)
+    { "hasFace" => true, "area" => "good", "frontal" => "good",
+      "lighting" => "good", "nakedeye" => "good", "faceangle" => "good" }.merge(overrides)
+  end
+
+  it "reports nothing when the SDK was satisfied on every dimension" do
+    expect(YouCam::FaceQuality.issues_from_checks(checks)).to be_empty
+  end
+
+  it "translates the SDK's own values into engine reason codes" do
+    expect(YouCam::FaceQuality.issues_from_checks(checks("area" => "toosmall")))
+      .to eq([:face_too_small])
+    expect(YouCam::FaceQuality.issues_from_checks(checks("area" => "outofboundary")))
+      .to eq([:face_position])
+    expect(YouCam::FaceQuality.issues_from_checks(checks("frontal" => "notgood")))
+      .to eq([:not_frontal])
+    expect(YouCam::FaceQuality.issues_from_checks(checks("faceangle" => "notgood")))
+      .to eq([:face_angle])
+  end
+
+  it "accepts the middle value of the three-point lighting scale" do
+    expect(YouCam::FaceQuality.issues_from_checks(checks("lighting" => "ok"))).to be_empty
+    expect(YouCam::FaceQuality.issues_from_checks(checks("lighting" => "notgood"))).to eq([:lighting])
+  end
+
+  it "short-circuits when the SDK saw no face at all" do
+    expect(YouCam::FaceQuality.issues_from_checks(checks("hasFace" => false, "area" => "toosmall")))
+      .to eq([:no_face])
+  end
+
+  it "collects every dimension that failed" do
+    issues = YouCam::FaceQuality.issues_from_checks(checks("area" => "toosmall", "frontal" => "notgood"))
+    expect(issues).to contain_exactly(:face_too_small, :not_frontal)
+  end
+
+  describe "disagreement between capture and analysis" do
+    it "is a mismatch when the SDK saw nothing wrong but the engine rejected it" do
+      expect(YouCam::FaceQuality.mismatch?(checks, :face_angle)).to be(true)
+    end
+
+    it "is not a mismatch when the SDK had already flagged the same family" do
+      expect(YouCam::FaceQuality.mismatch?(checks("faceangle" => "notgood"), :face_angle)).to be(false)
+    end
+
+    it "is never a mismatch when the engine accepted the photo" do
+      expect(YouCam::FaceQuality.mismatch?(checks("area" => "toosmall"), nil)).to be(false)
+    end
+  end
+end

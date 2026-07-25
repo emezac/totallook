@@ -41,6 +41,13 @@ class SkinCapture < ApplicationRecord
   # disagreement between capture-time and analysis-time is diagnosable.
   def checks = (attestation || {})["checks"] || {}
 
+  # The reason codes the Camera Kit flagged at capture time, in the same
+  # vocabulary the analysis engine uses.
+  def quality_issues = YouCam::FaceQuality.issues_from_checks(checks)
+
+  # The SDK approved this photo and the engine then refused it.
+  def contradicts?(engine_reason) = YouCam::FaceQuality.mismatch?(checks, engine_reason)
+
   # What the analysis path should read: the attached bytes when we have them,
   # the hosted URL otherwise.
   def analysable

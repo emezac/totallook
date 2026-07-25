@@ -70,7 +70,9 @@ class SkinDiagnosticAgent < ApplicationAgent
 
     # A photo the Camera Kit certified and the engine then refused is the
     # interesting case: it means the two disagree, and a human should see it.
-    return unless capture&.attested?
+    # If the Kit had already flagged something, there is no contradiction — the
+    # capture simply should not have been submitted.
+    return unless capture&.attested? && capture.contradicts?(error.reason)
 
     suggest!(
       type: "capture_quality_mismatch",

@@ -43,6 +43,24 @@ module YouCam
       /file|format|corrupt/               => :unreadable
     }.freeze
 
+    # What the Camera Kit reports at capture time, mapped onto the same reason
+    # codes the analysis engine produces. Read from the shipped SDK bundle:
+    # the checker emits { hasFace, area, frontal, lighting, nakedeye, faceangle }
+    # with values good | notgood | ok | toosmall | outofboundary.
+    #
+    # Having one taxonomy on both sides is the whole point: it turns "the SDK
+    # said fine and the engine said no" into a comparable pair instead of two
+    # unrelated error strings.
+    SDK_VERDICTS = {
+      "area"      => { "toosmall" => :face_too_small,
+                       "outofboundary" => :face_position,
+                       "notgood" => :face_position },
+      "frontal"   => { "notgood" => :not_frontal },
+      "faceangle" => { "notgood" => :face_angle },
+      "lighting"  => { "notgood" => :lighting },
+      "nakedeye"  => { "notgood" => :eyes_closed }
+    }.freeze
+
     # Human-facing guidance, so the store can tell the shopper what to change
     # instead of just failing.
     GUIDANCE = {
@@ -53,7 +71,9 @@ module YouCam
       no_face:        "No detectamos un rostro en la imagen.",
       multiple_faces: "Detectamos más de un rostro; enviá una foto individual.",
       resolution:     "La imagen es demasiado pequeña para analizar el tono de piel.",
-      unreadable:     "No pudimos leer el archivo de imagen."
+      unreadable:     "No pudimos leer el archivo de imagen.",
+      lighting:       "Buscá luz más pareja, sin contraluz ni sombras duras.",
+      eyes_closed:    "Mantené los ojos abiertos y mirando a la cámara."
     }.freeze
 
     module_function
@@ -66,6 +86,29 @@ module YouCam
       FATAL.each     { |pattern, reason| return reason if text.match?(pattern) }
 
       nil
+    end
+
+    # Reads a Camera Kit attestation and returns the reason codes it flagged.
+    # An empty result means the SDK was satisfied on every dimension it checks.
+    #
+    # @param checks [Hash] the SDK's quality object, stored verbatim
+    # @return [Array<Symbol>]
+    def issues_from_checks(checks)
+      checks = (checks || {}).transform_keys(&:to_s)
+      return [:no_face] if checks["hasFace"] == false
+
+      SDK_VERDICTS.filter_map do |dimension, verdicts|
+        verdicts[checks[dimension].to_s]
+      end
+    end
+
+    # True when capture time and analysis time disagree: the Kit released the
+    # photo, the engine then refused it. Worth a human's attention — either the
+    # strictness levels are misaligned or the photo degraded in between.
+    def mismatch?(checks, engine_reason)
+      return false if engine_reason.nil?
+
+      issues_from_checks(checks).empty?
     end
 
     def retryable?(reason) = RETRYABLE.value?(reason)
