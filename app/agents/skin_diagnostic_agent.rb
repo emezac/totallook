@@ -37,6 +37,11 @@ class SkinDiagnosticAgent < ApplicationAgent
   rescue YouCam::FaceQualityError => e
     record_quality_failure(capture, e)
     raise
+  rescue YouCam::AccountError => e
+    # Not the shopper's problem and not this capture's. Nothing about the photo
+    # explains it, so the capture is left alone rather than marked failed.
+    record_account_failure(e)
+    raise
   end
 
   private
@@ -56,6 +61,29 @@ class SkinDiagnosticAgent < ApplicationAgent
   rescue ActiveRecord::ActiveRecordError => e
     Rails.logger.warn("[SkinDiagnostic] could not record capture: #{e.message}")
     nil
+  end
+
+  # An empty balance or a rejected key stops every shopper, not one. The point
+  # of raising it here is that the operator hears about it from the first
+  # failed request rather than from a drop in conversions.
+  def record_account_failure(error)
+    Agentkit::Telemetry.emit(
+      "totallook.youcam.account_error",
+      dims: { reason: error.reason, code: error.code, status: error.status },
+      measures: { count: 1 }
+    )
+
+    suggest!(
+      type: "youcam_account_error",
+      title: error.credit_exhausted? ? "Sin unidades de YouCam" : "YouCam rechazó la petición",
+      description: error.operator_guidance,
+      priority: "high",
+      # One alert per reason per day: this fires on every request until it is
+      # fixed, and an inbox full of identical rows helps nobody.
+      idempotency_key: "youcam_account:#{error.reason}:#{Date.current}",
+      payload: { "reason" => error.reason.to_s, "code" => error.code,
+                 "status" => error.status }
+    )
   end
 
   def record_quality_failure(capture, error)

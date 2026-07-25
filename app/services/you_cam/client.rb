@@ -19,15 +19,58 @@ module YouCam
     def guidance   = FaceQuality.guidance_for(reason)
   end
 
+  # A failure that is ours, not the shopper's.
+  #
+  # An empty credit balance or a bad API key cannot be fixed by taking a better
+  # photo, so these must never be dressed up as face quality, never be retried,
+  # and never be answered with "look straight at the camera". They should
+  # degrade to the fashion-only path immediately and tell the operator.
+  class AccountError < ApiError
+    # The documented error_code values that mean "the account cannot run this".
+    CODES = {
+      "CreditInsufficiency" => :credit_exhausted,
+      "Unauthorized"        => :invalid_api_key
+    }.freeze
+
+    attr_reader :code, :status
+
+    def initialize(message = nil, code: nil, status: nil)
+      @code   = code
+      @status = status
+      super(message)
+    end
+
+    def reason            = CODES.fetch(code, :account_problem)
+    def credit_exhausted? = reason == :credit_exhausted
+
+    # What an operator needs to read at 3am, not what a shopper needs.
+    def operator_guidance
+      case reason
+      when :credit_exhausted then "YouCam units exhausted. Top up at yce.makeupar.com to restore analysis."
+      when :invalid_api_key  then "YOUCAM_API was rejected. Check the key at yce.makeupar.com/api-console."
+      else "YouCam refused the request (#{code}). Check the API console."
+      end
+    end
+  end
+
+  # HTTP 429. The one failure here that is genuinely worth retrying on its own,
+  # because nothing about the request needs to change.
+  class RateLimited < ApiError
+    attr_reader :retry_after
+
+    def initialize(message = nil, retry_after: nil)
+      @retry_after = retry_after
+      super(message)
+    end
+  end
+
   def self.client
     ENV.fetch("YOUCAM_MODE", "fake") == "real" ? RealClient.new : FakeClient.new
   end
 
   # ── Face-less fashion try-on categories ────────────────────────────────────
   # Each maps a canonical VTO category to a Perfect Corp S2S feature endpoint
-  # (POST /s2s/v2.0/task/<feature>) and its extra payload needs. `cloth-v3` is
-  # verified end-to-end; the accessory endpoints follow the same documented S2S
-  # contract (src_file_url + ref_file_url, plus `gender` for shoes/bags).
+  # (POST /s2s/v2.0/task/<feature>) and the payload shape that endpoint wants.
   # Three different request shapes hide behind "virtual try-on", and the paths
   # are not what the category names suggest. Verified against the live API by
   # posting an empty body to each endpoint, which reports its required
@@ -36,7 +79,7 @@ module YouCam
   #   cloth-v3        src_file_url + ref_file_url  + garment_category (required)
   #   shoes/bag/      src_file_url + ref_file_url  + gender (required — the API
   #   hat/scarf       asks for it on all four, not just shoes and bag)
-  #   2d-vto/*        src_file_url + ref_file_urls (PLURAL), no gender
+  #   2d-vto/*        source_info + object_infos (nested), no gender
   #
   # necklace, watch and bracelet answered 404 at the bare path: the jewellery
   # engines live under 2d-vto/.

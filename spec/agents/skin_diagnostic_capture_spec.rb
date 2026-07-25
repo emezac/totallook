@@ -126,3 +126,83 @@ RSpec.describe "Skin diagnosis capture quality" do
     end
   end
 end
+
+# Running out of units stops every shopper, not one. It is an operator problem
+# and has to reach an operator.
+RSpec.describe "When the YouCam account cannot run" do
+  let(:account)  { Account.create!(name: "Zara Chic", slug: "zara-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}") }
+  let(:consumer) { Consumer.create!(account: account, external_ref: "client_#{SecureRandom.hex(3)}") }
+
+  let(:credit_error) do
+    YouCam::AccountError.new("no units left", code: "CreditInsufficiency", status: 400)
+  end
+
+  def capture
+    SkinCapture.create!(account: account, consumer: consumer, source: "url",
+                        status: "unverified", image_url: "https://example.com/s.jpg")
+  end
+
+  def run(record)
+    Agentkit.with_context(Agentkit::Context.new(account: account)) do
+      SkinDiagnosticAgent.new.call(consumer, capture: record)
+    end
+  end
+
+  before do
+    allow_any_instance_of(YouCam::FakeClient).to receive(:facial_color_tones).and_raise(credit_error)
+  end
+
+  it "tells the operator what to do, in operator terms" do
+    run(capture) rescue nil
+
+    suggestion = Agentkit::HITL.pending.find { |s| s.suggestion_type == "youcam_account_error" }
+    expect(suggestion).not_to be_nil
+    expect(suggestion.description).to include("Top up")
+    expect(suggestion.payload["reason"]).to eq("credit_exhausted")
+  end
+
+  # The photo is fine. Marking the capture failed would blame the shopper for
+  # an empty balance, and would show them framing advice that cannot help.
+  it "does not blame the capture" do
+    record = capture
+    run(record) rescue nil
+
+    expect(record.reload.status).to eq("unverified")
+    expect(record.failure_reason).to be_nil
+  end
+
+  it "does not raise the mismatch alert meant for face-quality disagreements" do
+    run(capture) rescue nil
+
+    expect(Agentkit::HITL.pending.map(&:suggestion_type)).not_to include("capture_quality_mismatch")
+  end
+
+  # One row per day, not one per request: this fires on every call until
+  # somebody tops up the account.
+  it "does not flood the inbox while the balance stays empty" do
+    3.times { run(capture) rescue nil }
+
+    alerts = Agentkit::HITL.pending.select { |s| s.suggestion_type == "youcam_account_error" }
+    expect(alerts.size).to eq(1)
+  end
+
+  # The shopper still gets an outfit. Losing the palette is a degrade, not an
+  # outage.
+  it "still returns a recommendation without the skin profile" do
+    Garment.create!(account: account, sku: "SKU-1", name: "Dress", category: "dress",
+                    image_url: "https://example.com/d.jpg")
+    allow_any_instance_of(GarmentSelectionAgent).to receive(:chat)
+      .and_return({ sku: "SKU-1", reason: "versatile", confidence: 0.8 })
+    allow_any_instance_of(RationaleAgent).to receive(:chat).and_return("A versatile pick.")
+
+    recommendation = Agentkit.with_context(Agentkit::Context.new(account: account)) do
+      TotalLookCoordinatorAgent.new(account: account).call(
+        consumer: consumer, selfie_url: "https://example.com/s.jpg",
+        body_photo_url: "https://example.com/b.jpg"
+      )
+    end
+
+    expect(recommendation).to be_persisted
+    expect(recommendation.skin_profile).to be_nil
+  end
+end

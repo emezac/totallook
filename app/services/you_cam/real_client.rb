@@ -49,6 +49,9 @@ module YouCam
     POLL_BACKOFF_AFTER    = 10        # attempts at the short interval before easing off
     POLL_MAX_INTERVAL     = 10
     POLL_DEADLINE_SECONDS = Integer(ENV.fetch("YOUCAM_POLL_DEADLINE", 300))
+
+    RATE_LIMIT_MAX_RETRIES = 3
+    RATE_LIMIT_BASE_DELAY  = 2
     SUCCESS_STATUSES      = %w[success succeeded completed done].freeze
     FAILED_STATUSES       = %w[error failed].freeze
 
@@ -309,6 +312,39 @@ module YouCam
 
     # The engine reports failures either as a bare code ("error_face_position_too_small")
     # or as an object, so normalise both into a readable reason.
+    # Not every non-2xx is the same kind of problem, and treating them alike is
+    # how "we ran out of units" ends up looking like a flaky engine: the
+    # strictness ladder retries, burns time, and the shopper silently lands in
+    # the fashion-only fallback while nobody is told the account is empty.
+    def raise_for_status(res, method, uri)
+      body    = res.body.to_s
+      code    = parsed_error_code(body)
+      context = "on #{method.upcase} #{uri.path}"
+
+      if res.code == "429"
+        raise YouCam::RateLimited.new("YouCam rate limited #{context}",
+                                      retry_after: res["Retry-After"]&.to_i)
+      end
+
+      if res.code == "401" || code == "Unauthorized"
+        raise YouCam::AccountError.new("YouCam rejected the API key #{context}",
+                                       code: "Unauthorized", status: 401)
+      end
+
+      if YouCam::AccountError::CODES.key?(code)
+        raise YouCam::AccountError.new("YouCam #{code} #{context}: #{body}",
+                                       code: code, status: res.code.to_i)
+      end
+
+      raise YouCam::ApiError, "YouCam API error (#{res.code}) #{context}: #{body}"
+    end
+
+    def parsed_error_code(body)
+      JSON.parse(body)["error_code"]
+    rescue JSON::ParserError
+      nil
+    end
+
     def error_reason(data)
       error = data["error"]
       return "unknown error" if error.blank?
@@ -357,7 +393,27 @@ module YouCam
       raise YouCam::ApiError, "Upload to pre-signed URL failed (#{res.code}): #{res.body}"
     end
 
-    def request(method, uri)
+    # 429 is the only status worth retrying untouched — the request is fine,
+    # there were simply too many of them. Everything else either succeeds or is
+    # a decision for the caller.
+    def request(method, uri, &block)
+      attempts = 0
+      begin
+        send_request(method, uri, &block)
+      rescue YouCam::RateLimited => e
+        attempts += 1
+        raise if attempts > RATE_LIMIT_MAX_RETRIES
+
+        wait = e.retry_after || (RATE_LIMIT_BASE_DELAY * (2**(attempts - 1)))
+        Rails.logger.warn("[YouCam] rate limited, retrying in #{wait}s (#{attempts}/#{RATE_LIMIT_MAX_RETRIES})")
+        Agentkit::Telemetry.emit("totallook.youcam.rate_limited",
+                                 dims: { path: uri.path }, measures: { attempt: attempts, wait_s: wait })
+        sleep(wait)
+        retry
+      end
+    end
+
+    def send_request(method, uri)
       req = method == :post ? Net::HTTP::Post.new(uri) : Net::HTTP::Get.new(uri)
       req["Authorization"] = "Bearer #{@api_key}"
       req["Content-Type"]  = "application/json"
@@ -369,10 +425,7 @@ module YouCam
         http.request(req)
       end
 
-      unless res.is_a?(Net::HTTPSuccess)
-        raise YouCam::ApiError,
-              "YouCam API error (#{res.code}) on #{method.upcase} #{uri.path}: #{res.body}"
-      end
+      raise_for_status(res, method, uri) unless res.is_a?(Net::HTTPSuccess)
 
       JSON.parse(res.body)
     rescue JSON::ParserError => e
