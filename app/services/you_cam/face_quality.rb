@@ -124,19 +124,36 @@ module YouCam
     ].freeze
 
     # What the Camera Kit reports at capture time, in the same vocabulary.
-    # Read from the shipped SDK bundle: the checker emits
-    # { hasFace, area, frontal, lighting, nakedeye, faceangle }.
+    #
+    # The distance field has two spellings: the documented faceQualityChanged
+    # payload calls it `position`, the SDK's own minimum-quality example and the
+    # shipped bundle call it `area`. Both are read — dropping one would let a
+    # failed check pass as an absent key.
     SDK_VERDICTS = {
+      "position"  => { "toosmall" => :face_too_small,
+                       "outofboundary" => :face_out_of_bound,
+                       "notgood" => :face_position_invalid },
       "area"      => { "toosmall" => :face_too_small,
-                       "outofboundary" => :face_position_invalid,
+                       "outofboundary" => :face_out_of_bound,
                        "notgood" => :face_position_invalid },
       "frontal"   => { "notgood" => :not_forward_facing },
-      # The Camera Kit reports a single faceangle verdict with no direction, so
-      # this stays the generic reason; only the engine can say which way.
+      # The Kit reports a single faceangle verdict with no direction, so this
+      # stays the generic reason; only the engine can say which way.
       "faceangle" => { "notgood" => :face_angle },
       "lighting"  => { "notgood" => :lighting_dark },
       "nakedeye"  => { "notgood" => :eyes_closed }
     }.freeze
+
+    # The Camera Kit's face-ratio presets, against the tone engine's own floor.
+    #
+    #   RELAXED 0.55  ·  MODERATE 0.65  ·  STRICT 0.75
+    #
+    # The engine requires more than 0.60, so RELAXED — the SDK's DEFAULT — sits
+    # below the line and releases photos the engine then rejects. `moderate` is
+    # the loosest preset that clears it. Kept here so the mismatch alert can say
+    # whether a rejection was configuration rather than the shopper.
+    QUALITY_PRESETS = { "relaxed" => 0.55, "moderate" => 0.65, "strict" => 0.75 }.freeze
+    RECOMMENDED_QUALITY_LEVEL = "moderate"
 
     module_function
 
@@ -155,6 +172,13 @@ module YouCam
     # a looser strictness level is worth an extra task.
     def angle?(reason) = ANGLE_REASONS.include?(reason) || reason == :face_angle
     def guidance_for(reason) = GUIDANCE[reason]
+
+    # True when the capture preset itself cannot satisfy the engine, whatever
+    # the shopper does — a configuration fault, not a framing one.
+    def preset_below_engine_floor?(level)
+      ratio = QUALITY_PRESETS[level.to_s.downcase]
+      !ratio.nil? && ratio < MIN_FACE_WIDTH_RATIO
+    end
 
     def spec_for(feature) = SPECS.fetch(feature.to_s, SPECS.fetch(DEFAULT_FEATURE))
 

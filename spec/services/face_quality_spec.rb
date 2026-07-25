@@ -199,7 +199,7 @@ RSpec.describe "#{YouCam::FaceQuality} capture-time verdicts" do
     expect(YouCam::FaceQuality.issues_from_checks(checks("area" => "toosmall")))
       .to eq([:face_too_small])
     expect(YouCam::FaceQuality.issues_from_checks(checks("area" => "outofboundary")))
-      .to eq([:face_position_invalid])
+      .to eq([:face_out_of_bound])
     expect(YouCam::FaceQuality.issues_from_checks(checks("frontal" => "notgood")))
       .to eq([:not_forward_facing])
     expect(YouCam::FaceQuality.issues_from_checks(checks("faceangle" => "notgood")))
@@ -209,6 +209,14 @@ RSpec.describe "#{YouCam::FaceQuality} capture-time verdicts" do
   it "accepts the middle value of the three-point lighting scale" do
     expect(YouCam::FaceQuality.issues_from_checks(checks("lighting" => "ok"))).to be_empty
     expect(YouCam::FaceQuality.issues_from_checks(checks("lighting" => "notgood"))).to eq([:lighting_dark])
+  end
+
+  # The documented event payload spells the distance field `position`; the
+  # SDK's own example and the shipped bundle spell it `area`. Reading only one
+  # would let a failed check pass as an absent key.
+  it "reads either spelling of the distance field" do
+    expect(YouCam::FaceQuality.issues_from_checks(checks.except("area").merge("position" => "toosmall")))
+      .to eq([:face_too_small])
   end
 
   it "short-circuits when the SDK saw no face at all" do
@@ -297,5 +305,29 @@ RSpec.describe YouCam::RealClient, "pre-flight checks" do
 
     expect { client.facial_color_tones(image_url: "https://example.com/huge.jpg") }
       .to raise_error(YouCam::FaceQualityError) { |e| expect(e.reason).to eq(:image_too_large) }
+  end
+end
+
+# The one number where capture time and analysis time have to agree.
+RSpec.describe "#{YouCam::FaceQuality} capture presets vs the engine floor" do
+  # The engine wants the face over 60% of the image width. The Camera Kit's
+  # DEFAULT preset allows 55% — so shipping the default guarantees photos the
+  # Kit approves and the engine refuses, with nothing the shopper can do about
+  # it.
+  it "flags the SDK default as unable to satisfy the engine" do
+    expect(YouCam::FaceQuality.preset_below_engine_floor?("relaxed")).to be(true)
+  end
+
+  it "clears the engine floor at the level we actually configure" do
+    expect(YouCam::FaceQuality.preset_below_engine_floor?("moderate")).to be(false)
+    expect(YouCam::FaceQuality.preset_below_engine_floor?("strict")).to be(false)
+    expect(YouCam::FaceQuality::RECOMMENDED_QUALITY_LEVEL).to eq("moderate")
+  end
+
+  it "is the loosest preset that does clear it" do
+    presets = YouCam::FaceQuality::QUALITY_PRESETS
+    loosest = presets.reject { |level, _| YouCam::FaceQuality.preset_below_engine_floor?(level) }
+                     .min_by { |_, ratio| ratio }
+    expect(loosest.first).to eq(YouCam::FaceQuality::RECOMMENDED_QUALITY_LEVEL)
   end
 end
