@@ -25,21 +25,29 @@ module YouCam
     DEFAULT_STRICTNESS = "high"
 
     # Both engines agree on this one: "el rostro debe ocupar más del 60% del
-    # ancho de la imagen".
+    # ancho de la imagen". Skin Analysis also names a comfortable ceiling —
+    # "approximately 60–80% of the image width" — which is guidance rather than
+    # a documented rejection, so it warns instead of refusing.
     MIN_FACE_WIDTH_RATIO = 0.60
+    IDEAL_FACE_WIDTH_RANGE = (0.60..0.80)
 
-    # Per-feature frame rules. They genuinely differ — Facial Color Tones
-    # accepts far smaller images than Skin Analysis, and only takes JPEG.
+    # Per-feature frame rules. They genuinely differ, and not only in the
+    # minimum: only the tone engine caps the long side. Skin Analysis has no
+    # long-side limit at all — anything over 2560 is resized server-side — so
+    # rejecting a tall image locally would refuse a photo the API accepts.
     SPECS = {
-      # "long side <= 4096, single person only… jpg/jpeg… < 10MB". Images with
-      # a side over 1080px are resized by the API for analysis.
+      # "long side <= 4096, single person only… jpg/jpeg… < 10MB".
       "skin-tone-analysis" => { min_side: 320,  max_long_side: 4096,
                                 formats: %w[image/jpeg image/jpg],
                                 max_bytes: 10 * 1024 * 1024, single_person: true },
-      "skin-analysis"      => { min_side: 480,  max_long_side: 4096,
-                                formats: %w[image/jpeg image/jpg image/png] },
-      "skin-analysis-hd"   => { min_side: 1080, max_long_side: 4096,
-                                formats: %w[image/jpeg image/jpg image/png] }
+      # "Minimum short side 480. There is no limit on the long side; however,
+      # if it exceeds 2560 pixels, the system will automatically resize it."
+      "skin-analysis"      => { min_side: 480,  max_long_side: nil,
+                                formats: %w[image/jpeg image/jpg image/png],
+                                max_bytes: 10 * 1024 * 1024 },
+      "skin-analysis-hd"   => { min_side: 1080, max_long_side: nil,
+                                formats: %w[image/jpeg image/jpg image/png],
+                                max_bytes: 10 * 1024 * 1024 }
     }.freeze
     DEFAULT_FEATURE = "skin-tone-analysis"
 
@@ -190,7 +198,8 @@ module YouCam
     def frame_acceptable?(width:, height:, face_width: nil, feature: DEFAULT_FEATURE)
       spec = spec_for(feature)
       return false if [width, height].min < spec[:min_side]
-      return false if [width, height].max > spec[:max_long_side]
+      # Only enforced where the engine actually documents a ceiling.
+      return false if spec[:max_long_side] && [width, height].max > spec[:max_long_side]
       return true if face_width.nil?
 
       (face_width.to_f / width) > MIN_FACE_WIDTH_RATIO

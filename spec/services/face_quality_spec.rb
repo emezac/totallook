@@ -126,6 +126,18 @@ RSpec.describe YouCam::FaceQuality do
     it "rejects a frame longer than the documented maximum" do
       expect(described_class.frame_acceptable?(width: 5000, height: 6000, face_width: 4000)).to be(false)
     end
+
+    # Only the tone engine caps the long side. Skin Analysis states there is no
+    # limit and resizes anything over 2560 itself, so refusing a tall photo
+    # locally would reject one the API would have accepted.
+    it "does not invent a long-side ceiling for skin analysis" do
+      %w[skin-analysis skin-analysis-hd].each do |feature|
+        expect(described_class.spec_for(feature)[:max_long_side]).to be_nil
+        expect(described_class.frame_acceptable?(width: 1200, height: 6000, face_width: 900,
+                                                feature: feature)).to be(true)
+      end
+      expect(described_class.spec_for("skin-tone-analysis")[:max_long_side]).to eq(4096)
+    end
   end
 
   describe "the strictness ladder" do
@@ -329,5 +341,35 @@ RSpec.describe "#{YouCam::FaceQuality} capture presets vs the engine floor" do
     loosest = presets.reject { |level, _| YouCam::FaceQuality.preset_below_engine_floor?(level) }
                      .min_by { |_, ratio| ratio }
     expect(loosest.first).to eq(YouCam::FaceQuality::RECOMMENDED_QUALITY_LEVEL)
+  end
+end
+
+# "Execution time is not guaranteed" and results are retained for 24 hours, so
+# the polling schedule is bounded by a deadline rather than an attempt count —
+# a task abandoned early still consumes units on success.
+RSpec.describe YouCam::RealClient, "polling schedule" do
+  around { |example| ClimateControl.modify(YOUCAM_API: "test-key") { example.run } }
+
+  subject(:client) { described_class.new }
+
+  def interval(attempt) = client.send(:poll_interval, attempt)
+
+  it "stays responsive for the first attempts" do
+    expect(interval(0)).to eq(2)
+    expect(interval(9)).to eq(2)
+  end
+
+  it "backs off instead of hammering a slow engine" do
+    expect(interval(10)).to be > 2
+    expect(interval(20)).to eq(described_class::POLL_MAX_INTERVAL)
+  end
+
+  it "never waits longer than the documented ceiling" do
+    expect((0..50).map { |i| interval(i) }.max).to eq(described_class::POLL_MAX_INTERVAL)
+  end
+
+  # The old fixed schedule gave up at 60s.
+  it "allows far more time than the fixed schedule it replaced" do
+    expect(described_class::POLL_DEADLINE_SECONDS).to be >= 300
   end
 end

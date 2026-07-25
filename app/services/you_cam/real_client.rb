@@ -35,8 +35,20 @@ module YouCam
     # ui_score is "higher is better", so anything under this counts as a concern.
     SKIN_CONCERN_THRESHOLD = 60
 
-    POLL_INTERVAL_SECONDS = 2
-    POLL_MAX_ATTEMPTS     = 30 # 30 x 2s = 60s
+    # Polling schedule.
+    #
+    # A fixed 2s interval with a 30-attempt cap gave up after 60 seconds. The
+    # vendor is explicit that "execution time is not guaranteed" and that
+    # results are retained for 24 hours, so a hard 60s ceiling abandons tasks
+    # that would have succeeded — and units are consumed on success whether or
+    # not we ever read the result.
+    #
+    # Stay responsive early (most tasks finish in seconds), then back off, and
+    # bound the whole thing by a deadline rather than an attempt count.
+    POLL_INTERVAL_SECONDS = 2         # kept: the first interval, and the unit specs' knob
+    POLL_BACKOFF_AFTER    = 10        # attempts at the short interval before easing off
+    POLL_MAX_INTERVAL     = 10
+    POLL_DEADLINE_SECONDS = Integer(ENV.fetch("YOUCAM_POLL_DEADLINE", 300))
     SUCCESS_STATUSES      = %w[success succeeded completed done].freeze
     FAILED_STATUSES       = %w[error failed].freeze
 
@@ -245,21 +257,34 @@ module YouCam
     end
 
     def poll(feature, task_id)
-      POLL_MAX_ATTEMPTS.times do |attempt|
-        sleep(POLL_INTERVAL_SECONDS)
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + POLL_DEADLINE_SECONDS
+      attempt  = 0
+
+      while Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+        sleep(poll_interval(attempt))
+        attempt += 1
 
         data   = get_json("/s2s/#{API_VERSION}/task/#{feature}/#{task_id}")
         status = data["task_status"].to_s.downcase
 
-        Rails.logger.debug { "[YouCam] #{feature} #{task_id} attempt #{attempt + 1}: #{status}" }
+        Rails.logger.debug { "[YouCam] #{feature} #{task_id} attempt #{attempt}: #{status}" }
 
         return data if SUCCESS_STATUSES.include?(status)
 
         raise YouCam::ApiError, "YouCam #{feature} task #{task_id} failed: #{error_reason(data)}" if FAILED_STATUSES.include?(status)
       end
 
+      # Worth saying loudly: the task may still succeed and still bill us. The
+      # id is in the message so it can be polled again by hand.
       raise YouCam::ApiError,
-            "YouCam #{feature} task #{task_id} timed out after #{POLL_MAX_ATTEMPTS * POLL_INTERVAL_SECONDS}s"
+            "YouCam #{feature} task #{task_id} still running after #{POLL_DEADLINE_SECONDS}s " \
+            "(the engine may yet finish and consume units; results are retained for 24h)"
+    end
+
+    def poll_interval(attempt)
+      return POLL_INTERVAL_SECONDS if attempt < POLL_BACKOFF_AFTER
+
+      [POLL_INTERVAL_SECONDS * (2**(attempt - POLL_BACKOFF_AFTER + 1)), POLL_MAX_INTERVAL].min
     end
 
     # The engine reports failures either as a bare code ("error_face_position_too_small")
