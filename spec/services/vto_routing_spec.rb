@@ -1,0 +1,81 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# "Virtual try-on" is three different APIs wearing one name. The routing table
+# was wrong in five of eleven categories, and every one of those was a live
+# failure rather than a degraded result:
+#
+#   necklace/watch/bracelet → posted to a path that answers 404
+#   hat/scarf               → omitted a gender the API requires
+#
+# Read from the live API by posting an empty body to each endpoint, which lists
+# its required properties without creating a task.
+RSpec.describe "Virtual try-on routing" do
+  def payload_for(category)
+    client = YouCam::RealClient.allocate
+    cfg    = YouCam.vto_config(category)
+    client.send(:vto_payload, cfg, "https://e.com/p.jpg", "https://e.com/g.jpg", nil)
+  end
+
+  describe "apparel — cloth-v3" do
+    it "always sends the garment_category the endpoint requires" do
+      %w[cloth top bottom dress auto].each do |category|
+        expect(YouCam.vto_config(category)[:feature]).to eq("cloth-v3")
+        expect(payload_for(category)).to include(:garment_category)
+      end
+    end
+
+    it "only uses values from the documented enum" do
+      allowed = %w[full_body lower_body upper_body shoes auto]
+      %w[cloth top bottom dress auto].each do |category|
+        expect(allowed).to include(payload_for(category)[:garment_category])
+      end
+    end
+
+    it "does not send a gender cloth-v3 has no field for" do
+      expect(payload_for("cloth")).not_to include(:gender)
+    end
+  end
+
+  describe "accessories — the endpoints that require gender" do
+    # The API asks for gender on all four, not just shoes and bag as the table
+    # used to assume.
+    it "sends gender for every endpoint that demands it" do
+      %w[shoes bag hat scarf].each do |category|
+        expect(payload_for(category)).to include(:gender), "#{category} must send gender"
+      end
+    end
+  end
+
+  describe "jewellery — the 2d-vto envelope" do
+    it "routes to 2d-vto rather than the bare path that 404s" do
+      %w[necklace watch bracelet earring].each do |category|
+        expect(YouCam.vto_config(category)[:feature]).to start_with("2d-vto/")
+      end
+    end
+
+    it "wraps the images in source_info and object_infos" do
+      payload = payload_for("necklace")
+
+      expect(payload).to match(
+        source_info:  { src_file_url: "https://e.com/p.jpg" },
+        object_infos: [{ ref_file_urls: ["https://e.com/g.jpg"] }]
+      )
+      # A list: these engines can place several pieces at once.
+      expect(payload[:object_infos]).to be_an(Array)
+    end
+
+    it "sends none of the flat keys the envelope replaces" do
+      expect(payload_for("bracelet").keys).to contain_exactly(:source_info, :object_infos)
+    end
+  end
+
+  describe "an unmapped garment" do
+    it "still resolves to a real endpoint" do
+      cfg = YouCam.vto_config("something we have never seen")
+      expect(cfg[:feature]).to eq("cloth-v3")
+      expect(cfg[:garment_category]).to be_present
+    end
+  end
+end

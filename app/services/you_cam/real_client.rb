@@ -113,10 +113,9 @@ module YouCam
     # upload needed. Routes to the right Perfect Corp S2S feature via the
     # category map in YouCam.vto_config.
     def try_on(category:, person_image_url:, garment_image_url:, gender: nil)
-      cfg     = YouCam.vto_config(category)
-      payload = { src_file_url: person_image_url, ref_file_url: garment_image_url }
-      payload[:garment_category] = cfg[:garment_category] if cfg[:garment_category]
-      payload[:gender] = (gender.presence || ENV.fetch("YOUCAM_VTO_GENDER", "female")) if cfg[:gender]
+      cfg = YouCam.vto_config(category)
+
+      payload = vto_payload(cfg, person_image_url, garment_image_url, gender)
 
       data = run_task(cfg[:feature], **payload)
 
@@ -134,6 +133,27 @@ module YouCam
     end
 
     private
+
+    # Three request shapes behind one method. Which one an endpoint wants was
+    # read from the API itself: posting an empty body makes it list its own
+    # required properties, without creating a task.
+    def vto_payload(cfg, person_image_url, garment_image_url, gender)
+      return nested_vto_payload(person_image_url, garment_image_url) if cfg[:shape] == :nested
+
+      payload = { src_file_url: person_image_url, ref_file_url: garment_image_url }
+      payload[:garment_category] = cfg[:garment_category] if cfg[:garment_category]
+      payload[:gender] = (gender.presence || ENV.fetch("YOUCAM_VTO_GENDER", "female")) if cfg[:gender]
+      payload
+    end
+
+    # The jewellery envelope. object_infos is a list because these engines can
+    # place several pieces at once, each with its own settings.
+    def nested_vto_payload(person_image_url, garment_image_url)
+      {
+        source_info:  { src_file_url: person_image_url },
+        object_infos: [{ ref_file_urls: [garment_image_url] }]
+      }
+    end
 
     # ------------------------------------------------------------ file upload
 

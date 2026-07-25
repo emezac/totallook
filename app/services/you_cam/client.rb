@@ -28,18 +28,42 @@ module YouCam
   # (POST /s2s/v2.0/task/<feature>) and its extra payload needs. `cloth-v3` is
   # verified end-to-end; the accessory endpoints follow the same documented S2S
   # contract (src_file_url + ref_file_url, plus `gender` for shoes/bags).
+  # Three different request shapes hide behind "virtual try-on", and the paths
+  # are not what the category names suggest. Verified against the live API by
+  # posting an empty body to each endpoint, which reports its required
+  # properties without creating a task or consuming units:
+  #
+  #   cloth-v3        src_file_url + ref_file_url  + garment_category (required)
+  #   shoes/bag/      src_file_url + ref_file_url  + gender (required — the API
+  #   hat/scarf       asks for it on all four, not just shoes and bag)
+  #   2d-vto/*        src_file_url + ref_file_urls (PLURAL), no gender
+  #
+  # necklace, watch and bracelet answered 404 at the bare path: the jewellery
+  # engines live under 2d-vto/.
   VTO_CATEGORIES = {
     "cloth"    => { feature: "cloth-v3", garment_category: "full_body",  gender: false },
     "top"      => { feature: "cloth-v3", garment_category: "upper_body", gender: false },
     "bottom"   => { feature: "cloth-v3", garment_category: "lower_body", gender: false },
     "dress"    => { feature: "cloth-v3", garment_category: "full_body",  gender: false },
+    # Let the engine classify rather than guessing full_body for a garment we
+    # could not map. "auto" is a documented garment_category value.
+    "auto"     => { feature: "cloth-v3", garment_category: "auto",       gender: false },
     "shoes"    => { feature: "shoes",    gender: true },
     "bag"      => { feature: "bag",      gender: true },
-    "hat"      => { feature: "hat",      gender: false },
-    "scarf"    => { feature: "scarf",    gender: false },
-    "necklace" => { feature: "necklace", gender: false },
-    "watch"    => { feature: "watch",    gender: false },
-    "bracelet" => { feature: "bracelet", gender: false }
+    "hat"      => { feature: "hat",      gender: true },
+    "scarf"    => { feature: "scarf",    gender: true },
+    # The jewellery engines take a nested envelope: source_info + object_infos,
+    # which is what lets the bracelet endpoint carry per-object settings
+    # (wearing location, anchor points, shadow intensity).
+    #
+    # NOT confirmed by a successful call — inferred from the API's own oneOf
+    # branches, which reject src_file_url + ref_file_urls asking for
+    # source_info AND object_infos, and reject the envelope asking for the file
+    # keys inside it. Confirming costs one live task.
+    "necklace" => { feature: "2d-vto/necklace", gender: false, shape: :nested },
+    "watch"    => { feature: "2d-vto/watch",    gender: false, shape: :nested },
+    "bracelet" => { feature: "2d-vto/bracelet", gender: false, shape: :nested },
+    "earring"  => { feature: "2d-vto/earring",  gender: false, shape: :nested }
   }.freeze
 
   DEFAULT_VTO_CATEGORY = "cloth"
