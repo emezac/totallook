@@ -17,7 +17,7 @@ Rails.application.routes.draw do
 
   # Guided selfie capture: the browser posts a photo that already passed
   # face-quality checks, plus the attestation that says so.
-  resources :skin_captures, only: [:create] do
+  resources :skin_captures, only: %i[new create] do
     member { post :analyse }
   end
 

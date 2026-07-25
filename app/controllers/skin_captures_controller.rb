@@ -7,7 +7,10 @@
 # differently from an arbitrary URL handed to us over A2A.
 class SkinCapturesController < ApplicationController
   skip_before_action :verify_authenticity_token, raise: false
-  before_action :resolve_account!
+  before_action :resolve_account!, except: [:new]
+
+  # A page to exercise the guided capture end to end.
+  def new; end
 
   # POST /skin_captures
   #   image=<file>            (Camera Kit / browser capture)  … or

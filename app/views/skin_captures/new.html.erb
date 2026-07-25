@@ -1,0 +1,35 @@
+<%= tag.div class: "capture",
+             data: skin_capture_data(consumer_ref: params[:consumer_ref], analyse: true) do %>
+  <h1>Análisis de tono de piel</h1>
+
+  <p class="mode">
+    <% if camera_kit_enabled? %>
+      Captura guiada con PerfectCorp Camera Kit — la foto se valida antes de enviarse.
+    <% else %>
+      Cámara del navegador. Sin la licencia del Camera Kit no podemos garantizar
+      que el rostro cumpla el estándar: la foto se marcará como <em>sin verificar</em>.
+    <% end %>
+  </p>
+
+  <div data-skin-capture-target="mount" class="viewport"></div>
+
+  <button type="button" data-action="skin-capture#capture"
+          data-skin-capture-target="submit">Tomar foto</button>
+
+  <p data-skin-capture-target="status" class="status" aria-live="polite"></p>
+  <p data-skin-capture-target="guidance" class="guidance" aria-live="polite"></p>
+<% end %>
+
+<style>
+  .capture { max-width: 640px; margin: 40px auto; font-family: system-ui, sans-serif; }
+  .capture h1 { font-size: 20px; }
+  .mode { color: #666; font-size: 14px; line-height: 1.5; }
+  .viewport { background: #111; border-radius: 12px; aspect-ratio: 3/4; overflow: hidden;
+              display: flex; align-items: center; justify-content: center; margin: 16px 0; }
+  .viewport video { width: 100%; height: 100%; object-fit: cover; }
+  .capture button { padding: 10px 20px; border: 0; border-radius: 8px;
+                    background: #2563eb; color: #fff; font-size: 15px; cursor: pointer; }
+  .capture button:disabled { opacity: .5; cursor: wait; }
+  .status { font-weight: 600; margin-top: 16px; }
+  .guidance { color: #b45309; }
+</style>

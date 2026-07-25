@@ -140,3 +140,19 @@ RSpec.describe "#{YouCam::FaceQuality} capture-time verdicts" do
     end
   end
 end
+
+# Regression: a failure that is not about the face must keep its own identity.
+# Observed against the live engine — a blank image comes back as
+# "unknown_internal_error", and wrapping that as a face problem would have the
+# UI tell a shopper to look at the camera when the fault is ours.
+RSpec.describe "Non-face failures", type: :model do
+  it "does not classify engine or transport errors as face quality" do
+    ["YouCam skin-tone-analysis task abc failed: unknown_internal_error",
+     "YouCam request timeout on /s2s/v2.0/task/skin-tone-analysis",
+     "YOUCAM_API is not set",
+     "Upload to pre-signed URL failed (403)"].each do |message|
+      expect(YouCam::FaceQuality.classify(message)).to be_nil,
+        "expected #{message.inspect} not to be classified as a face problem"
+    end
+  end
+end

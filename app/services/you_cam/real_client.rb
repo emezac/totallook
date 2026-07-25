@@ -197,6 +197,12 @@ module YouCam
         reason = FaceQuality.classify(e.message)
         emit_quality(level: level, attempt: index + 1, outcome: "rejected",
                      reason: reason, duration: started)
+
+        # Only a recognised face problem becomes a FaceQualityError. A timeout,
+        # an auth failure or the engine's unknown_internal_error must keep its
+        # own identity — labelling them as face quality would have the UI tell
+        # a shopper to look at the camera when the real fault is ours.
+        raise e if reason.nil?
         raise FaceQualityError.new(e.message, reason: reason, strictness: level) unless FaceQuality.retryable?(reason)
 
         last_error = FaceQualityError.new(e.message, reason: reason, strictness: level)
