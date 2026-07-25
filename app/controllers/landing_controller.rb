@@ -3,6 +3,9 @@
 # Public storefront — the fashion-editorial front door. Presents the platform's
 # AI capabilities as "collections" and offers a live try-on playground.
 class LandingController < ApplicationController
+  # The one tenant whose credential may appear on a public page.
+  DEMO_SLUG = ENV.fetch("PLAYGROUND_DEMO_SLUG", "zara-chic")
+
   def index
     @brands_count   = safe { Account.count }
     @garments_count = safe { Garment.count }
@@ -21,8 +24,14 @@ class LandingController < ApplicationController
                              .order(created_at: :desc).first
     end
 
-    # Demo tenant powering the live playground (public demo key).
-    demo = safe { Account.find_by(slug: "zara-chic") || Account.first }
+    # Demo tenant powering the live playground.
+    #
+    # The key on this page is published deliberately — the playground is public
+    # and the demo tenant exists to be poked at. The `|| Account.first` fallback
+    # that used to be here was not deliberate: with no demo tenant seeded it
+    # rendered a REAL store's a2a_key, the credential partners authenticate
+    # with, on a public page. No demo tenant now means no key.
+    demo = safe { Account.find_by(slug: DEMO_SLUG) }
     @demo_account = demo
     @playground_key = demo&.a2a_key
     @playground_garments = safe([]) do
