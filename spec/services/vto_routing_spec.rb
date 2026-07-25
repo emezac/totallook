@@ -59,11 +59,21 @@ RSpec.describe "Virtual try-on routing" do
       payload = payload_for("necklace")
 
       expect(payload).to match(
-        source_info:  { src_file_url: "https://e.com/p.jpg" },
-        object_infos: [{ ref_file_urls: ["https://e.com/g.jpg"] }]
+        source_info:  { name: "source", src_file_url: "https://e.com/p.jpg" },
+        object_infos: [{ name: "necklace", ref_file_urls: ["https://e.com/g.jpg"] }]
       )
       # A list: these engines can place several pieces at once.
       expect(payload[:object_infos]).to be_an(Array)
+    end
+
+    # The validator reported this one with its path attached:
+    # [Path '/source_info'] Object has missing required properties (["name"]).
+    it "names each half, which the validator requires" do
+      %w[necklace watch bracelet earring].each do |category|
+        payload = payload_for(category)
+        expect(payload[:source_info][:name]).to be_present
+        expect(payload[:object_infos].first[:name]).to eq(category)
+      end
     end
 
     it "sends none of the flat keys the envelope replaces" do
