@@ -96,3 +96,20 @@ end
 Rails.application.config.to_prepare do
   TotalLookCapabilities.register_all
 end
+
+# ── PerfectCorp Camera Kit ───────────────────────────────────────────────────
+# Deliberately a SEPARATE credential from YOUCAM_API.
+#
+# YOUCAM_API is a server-to-server bearer token: it authenticates our backend
+# against the AI APIs and must never reach a browser. The JS Camera Kit runs in
+# the shopper's page, so it needs its own licence key — issued per allowed
+# domain precisely so that exposing it is harmless.
+#
+# Without PERFECTCORP_CAMERA_KIT_KEY the guided capture falls back to the
+# platform camera, which reports honestly that it could not verify the face.
+Rails.application.config.x.camera_kit = ActiveSupport::OrderedOptions.new.tap do |ck|
+  ck.license_key = ENV["PERFECTCORP_CAMERA_KIT_KEY"].presence
+  ck.sdk_url     = ENV.fetch("PERFECTCORP_SDK_URL",
+                             "https://plugins-media.makeupar.com/v2.5-camera-kit/sdk.js")
+  ck.enabled     = ck.license_key.present?
+end
