@@ -11,13 +11,14 @@ class TotalLookCoordinatorAgent < ApplicationAgent
   # Kept at this constant so existing rescues keep matching.
   NoEligibleGarmentsError = TotalLookFlow::NoEligibleGarmentsError
 
-  def call(consumer:, body_photo_url:, selfie_url: nil, garment_pool: nil)
+  def call(consumer:, body_photo_url:, selfie_url: nil, garment_pool: nil, skin_capture: nil)
     result = TotalLookFlow.call(
       context:        agent_context,
       consumer:       consumer,
       body_photo_url: body_photo_url,
       selfie_url:     selfie_url,
-      garment_pool:   garment_pool
+      garment_pool:   garment_pool,
+      skin_capture:   skin_capture
     )
 
     raise_domain_error(result) if result.err?

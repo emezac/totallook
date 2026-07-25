@@ -2,13 +2,19 @@
 
 class SkinDiagnosticAgent < ApplicationAgent
   # A diagnosis is an audit record, not something anyone searches semantically:
-  # keep the row, skip the vector. This replaces the global AGENTKIT_MEMORY
-  # switch that used to turn memory off for the whole app.
+  # keep the row, skip the vector.
   memory_policy embedding: :never
 
-  def call(consumer, selfie_url:)
-    color_data = you_cam.facial_color_tones(image_url: selfie_url)
-    skin_data  = you_cam.skin_analysis(image_url: selfie_url)
+  # `capture` is a SkinCapture when the photo came through a guided flow (the
+  # JS Camera Kit), which means it already passed face-quality checks at capture
+  # time. `selfie_url` remains supported for A2A callers that hand us a URL.
+  def call(consumer, selfie_url: nil, capture: nil)
+    capture ||= implicit_capture(consumer, selfie_url)
+    url = capture&.image_url || selfie_url
+    raise ArgumentError, "a selfie_url or a capture is required" if url.blank?
+
+    color_data = you_cam.facial_color_tones(image_url: url, strictness: strictness_for(capture))
+    skin_data  = you_cam.skin_analysis(image_url: url)
 
     profile = consumer.skin_profiles.create!(
       undertone:          color_data["undertone"],
@@ -17,6 +23,7 @@ class SkinDiagnosticAgent < ApplicationAgent
       raw_youcam_response: color_data.merge(skin_data),
       analyzed_at:        Time.current
     )
+    capture&.mark_analysed!(profile)
 
     memorize!(
       "Consumer #{consumer.id}: #{profile.undertone} undertone, #{profile.seasonal_palette} palette, " \
@@ -27,5 +34,54 @@ class SkinDiagnosticAgent < ApplicationAgent
     )
 
     profile
+  rescue YouCam::FaceQualityError => e
+    record_quality_failure(capture, e)
+    raise
+  end
+
+  private
+
+  # An attested capture has already been checked at source, so a rejection here
+  # is a disagreement between the SDK and the engine — worth surfacing, not
+  # worth loosening. A raw URL gets the operator's configured ladder.
+  def strictness_for(capture)
+    capture&.attested? ? YouCam::FaceQuality::DEFAULT_STRICTNESS : nil
+  end
+
+  def implicit_capture(consumer, selfie_url)
+    return nil if selfie_url.blank? || current_account.nil?
+
+    SkinCapture.create!(account: current_account, consumer: consumer,
+                        source: "url", status: "unverified", image_url: selfie_url)
+  rescue ActiveRecord::ActiveRecordError => e
+    Rails.logger.warn("[SkinDiagnostic] could not record capture: #{e.message}")
+    nil
+  end
+
+  def record_quality_failure(capture, error)
+    capture&.mark_failed!(reason: error.reason, strictness: error.strictness)
+
+    Agentkit::Telemetry.emit(
+      "totallook.skin_tone.failed",
+      dims: { reason: error.reason, strictness: error.strictness,
+              source: capture&.source || "url", attested: capture&.attested? || false },
+      measures: { count: 1 }
+    )
+
+    # A photo the Camera Kit certified and the engine then refused is the
+    # interesting case: it means the two disagree, and a human should see it.
+    return unless capture&.attested?
+
+    suggest!(
+      type: "capture_quality_mismatch",
+      title: "Captura validada rechazada por el motor",
+      description: "El Camera Kit aprobó la foto pero el análisis la rechazó " \
+                   "por #{error.reason}. #{error.guidance}",
+      priority: "medium",
+      suggestable: capture,
+      idempotency_key: "capture_mismatch:#{capture.id}",
+      payload: { "capture_id" => capture.id, "reason" => error.reason.to_s,
+                 "strictness" => error.strictness, "checks" => capture.checks }
+    )
   end
 end

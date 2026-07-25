@@ -18,7 +18,7 @@ module YouCam
     EYE_COLORS = { "#293F9B" => "Blue", "#5B3A29" => "Brown", "#3F6B4A" => "Green", "#7A7A7A" => "Gray" }.freeze
     HAIR_COLORS = { "#1c1c1c" => "Black", "#5B2B31" => "Auburn", "#a0805a" => "Brown", "#d8c08a" => "Blonde" }.freeze
 
-    def facial_color_tones(image_url:)
+    def facial_color_tones(image_url:, strictness: nil)
       skin_hex = SKIN_TONES.sample
       eye_hex, eye_name   = EYE_COLORS.to_a.sample
       hair_hex, hair_name = HAIR_COLORS.to_a.sample

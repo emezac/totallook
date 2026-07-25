@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class Account < ApplicationRecord
+  has_many :skin_captures, dependent: :destroy
   has_many :users, dependent: :destroy
   has_many :consumers, dependent: :destroy
   has_many :garments, dependent: :destroy

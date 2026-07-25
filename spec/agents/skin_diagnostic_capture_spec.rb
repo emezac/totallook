@@ -1,0 +1,123 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# The three layers of defence against an unusable selfie, and — just as
+# important — the record of which one saved the request.
+RSpec.describe "Skin diagnosis capture quality" do
+  let(:account)  { Account.create!(name: "Zara Chic", slug: "zara-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}") }
+  let(:consumer) { Consumer.create!(account: account, external_ref: "client_#{SecureRandom.hex(3)}") }
+
+  def attested_capture
+    SkinCapture.create!(
+      account: account, consumer: consumer, source: "camera_kit", status: "validated",
+      image_url: "https://example.com/selfie.jpg",
+      attestation: { "passed" => true, "sdk" => "perfectcorp-camera-kit",
+                     "checks" => { "face_detected" => true, "frontal" => true, "face_ratio" => 0.42 } }
+    )
+  end
+
+  def raw_capture
+    SkinCapture.create!(account: account, consumer: consumer, source: "url",
+                        status: "unverified", image_url: "https://example.com/selfie.jpg")
+  end
+
+  def run(capture)
+    Agentkit.with_context(Agentkit::Context.new(account: account)) do
+      SkinDiagnosticAgent.new.call(consumer, capture: capture)
+    end
+  end
+
+  describe "layer 2 — the strictness the request runs at" do
+    it "keeps the strict default for a capture the Camera Kit already vetted" do
+      capture = attested_capture
+      expect_any_instance_of(YouCam::FakeClient)
+        .to receive(:facial_color_tones)
+        .with(hash_including(strictness: "high"))
+        .and_return({ "undertone" => "warm", "seasonal_palette" => "autumn" })
+
+      run(capture)
+    end
+
+    it "lets the client apply the operator's ladder for an unvetted URL" do
+      capture = raw_capture
+      expect_any_instance_of(YouCam::FakeClient)
+        .to receive(:facial_color_tones)
+        .with(hash_including(strictness: nil))
+        .and_return({ "undertone" => "cool", "seasonal_palette" => "summer" })
+
+      run(capture)
+    end
+  end
+
+  describe "when the engine rejects the face" do
+    before do
+      allow_any_instance_of(YouCam::FakeClient).to receive(:facial_color_tones)
+        .and_raise(YouCam::FaceQualityError.new("error_face_angle_too_large",
+                                                reason: :face_angle, strictness: "high"))
+    end
+
+    it "records the reason on the capture instead of losing it" do
+      capture = raw_capture
+
+      expect { run(capture) }.to raise_error(YouCam::FaceQualityError)
+
+      capture.reload
+      expect(capture.status).to eq("failed")
+      expect(capture.failure_reason).to eq("face_angle")
+      expect(capture.failure_strictness).to eq("high")
+    end
+
+    it "measures how often each reason happens" do
+      capture = raw_capture
+      run(capture) rescue nil
+
+      Agentkit::Telemetry.flush!
+      event = Agentkit::Telemetry.events(name: "totallook.skin_tone.failed").last
+      # Dims round-trip through JSONB in this app (telemetry.backends = [:db]),
+      # so a Symbol comes back as a String.
+      expect(event.dims[:reason].to_s).to eq("face_angle")
+      expect(event.dims[:attested]).to be(false)
+    end
+
+    # A photo the Camera Kit certified and the engine then refused means the two
+    # disagree — that is a product signal, not a routine degrade.
+    it "raises a HITL alert only when an attested capture is rejected" do
+      run(attested_capture) rescue nil
+
+      suggestion = Agentkit::HITL.pending.find { |s| s.suggestion_type == "capture_quality_mismatch" }
+      expect(suggestion).not_to be_nil
+      expect(suggestion.description).to include("face_angle")
+      expect(suggestion.payload["checks"]).to include("face_detected" => true)
+    end
+
+    it "stays quiet for an ordinary URL that simply had a bad angle" do
+      run(raw_capture) rescue nil
+
+      expect(Agentkit::HITL.pending.map(&:suggestion_type)).not_to include("capture_quality_mismatch")
+    end
+  end
+
+  describe "layer 3 — the pipeline still degrades rather than failing" do
+    it "returns a recommendation with no skin profile when the face is unusable" do
+      Garment.create!(account: account, sku: "SKU-1", name: "Dress", category: "dress",
+                      image_url: "https://example.com/d.jpg")
+      allow_any_instance_of(YouCam::FakeClient).to receive(:facial_color_tones)
+        .and_raise(YouCam::FaceQualityError.new("error_no_face_detected", reason: :no_face))
+      allow_any_instance_of(GarmentSelectionAgent).to receive(:chat)
+        .and_return({ sku: "SKU-1", reason: "versatile choice", confidence: 0.8 })
+      allow_any_instance_of(RationaleAgent).to receive(:chat).and_return("A versatile pick.")
+
+      recommendation = Agentkit.with_context(Agentkit::Context.new(account: account)) do
+        TotalLookCoordinatorAgent.new(account: account).call(
+          consumer: consumer, selfie_url: "https://example.com/bad.jpg",
+          body_photo_url: "https://example.com/body.jpg"
+        )
+      end
+
+      expect(recommendation).to be_persisted
+      expect(recommendation.skin_profile).to be_nil
+      expect(recommendation.rationale).to be_present
+    end
+  end
+end

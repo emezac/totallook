@@ -15,6 +15,12 @@ Rails.application.routes.draw do
     end
   end
 
+  # Guided selfie capture: the browser posts a photo that already passed
+  # face-quality checks, plus the attestation that says so.
+  resources :skin_captures, only: [:create] do
+    member { post :analyse }
+  end
+
   # AgentKit console: HITL inbox, flow runs, factory dashboard.
   # A2A discovery is served at /.well-known/agent.json by the engine.
   mount Agentkit::Engine => "/agentkit"

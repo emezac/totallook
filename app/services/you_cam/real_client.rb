@@ -52,9 +52,14 @@ module YouCam
 
     # AI Facial Color Tones Analyzer. Returns measured hex colours, which we
     # interpret into an undertone and a seasonal palette via ColorTheory.
-    def facial_color_tones(image_url:)
+    # `strictness` maps to the documented `face_angle_strictness_level` input
+    # (strict > high > medium > low > flexible, default high). We upload once
+    # and re-run the task down the ladder, so a mildly tilted head costs an
+    # extra task instead of the whole colour analysis.
+    def facial_color_tones(image_url:, strictness: nil)
       file_id = upload_from_url(FEATURE_COLOR_TONES, image_url)
-      data    = run_task(FEATURE_COLOR_TONES, src_file_id: file_id)
+      levels  = strictness ? FaceQuality.ladder(from: strictness) : FaceQuality.configured_ladder
+      data    = run_color_tones(file_id, levels)
       colors  = data.dig("results", "color") || {}
 
       ColorTheory.profile(colors["skin_color"]).merge(
@@ -174,6 +179,40 @@ module YouCam
     end
 
     # --------------------------------------------------------------- AI tasks
+
+    # Walks the strictness ladder, stopping at the first level the engine
+    # accepts. Anything that is not a face-angle problem fails immediately —
+    # relaxing the angle check cannot rescue a photo with no face in it.
+    def run_color_tones(file_id, levels)
+      last_error = nil
+
+      levels.each_with_index do |level, index|
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        data = run_task(FEATURE_COLOR_TONES, src_file_id: file_id,
+                                             face_angle_strictness_level: level)
+        emit_quality(level: level, attempt: index + 1, outcome: "accepted",
+                     duration: started)
+        return data
+      rescue YouCam::ApiError => e
+        reason = FaceQuality.classify(e.message)
+        emit_quality(level: level, attempt: index + 1, outcome: "rejected",
+                     reason: reason, duration: started)
+        raise FaceQualityError.new(e.message, reason: reason, strictness: level) unless FaceQuality.retryable?(reason)
+
+        last_error = FaceQualityError.new(e.message, reason: reason, strictness: level)
+      end
+
+      raise last_error
+    end
+
+    def emit_quality(level:, attempt:, outcome:, duration:, reason: nil)
+      Agentkit::Telemetry.emit(
+        "totallook.skin_tone.attempt",
+        dims: { strictness: level, outcome: outcome, reason: reason },
+        measures: { attempt: attempt,
+                    duration_ms: ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - duration) * 1000).round }
+      )
+    end
 
     def run_task(feature, **payload)
       submission = post_json("/s2s/#{API_VERSION}/task/#{feature}", **payload)

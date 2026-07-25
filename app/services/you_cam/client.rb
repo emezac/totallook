@@ -3,6 +3,22 @@
 module YouCam
   class ApiError < StandardError; end
 
+  # A face that the engine could not read. Carries a stable reason code and the
+  # strictness level in force, so the caller can decide between retrying,
+  # asking the shopper for a better photo, or degrading to fashion-only.
+  class FaceQualityError < ApiError
+    attr_reader :reason, :strictness
+
+    def initialize(message = nil, reason: nil, strictness: nil)
+      @reason     = reason
+      @strictness = strictness
+      super(message)
+    end
+
+    def retryable? = FaceQuality.retryable?(reason)
+    def guidance   = FaceQuality.guidance_for(reason)
+  end
+
   def self.client
     ENV.fetch("YOUCAM_MODE", "fake") == "real" ? RealClient.new : FakeClient.new
   end
@@ -64,7 +80,9 @@ module YouCam
   end
 
   class Base
-    def facial_color_tones(image_url:)
+    # `strictness` is the documented face_angle_strictness_level; nil lets the
+    # client apply the operator's configured ladder.
+    def facial_color_tones(image_url:, strictness: nil)
       raise NotImplementedError
     end
 

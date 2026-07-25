@@ -11,15 +11,17 @@
 class TotalLookFlow < Agentkit::Flow
   class NoEligibleGarmentsError < StandardError; end
 
-  input :consumer, :body_photo_url, :selfie_url, :garment_pool
+  input :consumer, :body_photo_url, :selfie_url, :garment_pool, :skin_capture
 
   # 1. Facial colour analysis. Optional: a missing or rejected selfie must never
   #    abort a styling request, because virtual try-on does not need a face.
   step :diagnose_skin, on_error: :continue do |ctx|
-    selfie = ctx.input[:selfie_url]
+    capture = ctx.input[:skin_capture]
+    selfie  = ctx.input[:selfie_url] || capture&.image_url
     next nil if selfie.blank?
 
-    SkinDiagnosticAgent.new(context: ctx.context).call(ctx.input[:consumer], selfie_url: selfie)
+    SkinDiagnosticAgent.new(context: ctx.context)
+                       .call(ctx.input[:consumer], selfie_url: selfie, capture: capture)
   end
 
   # 2. Inclusive filtering — deterministic, no LLM. This one IS essential.

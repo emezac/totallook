@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_25_022506) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_25_032122) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -27,6 +27,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_25_022506) do
     t.datetime "updated_at", null: false
     t.index ["a2a_key"], name: "index_accounts_on_a2a_key", unique: true
     t.index ["slug"], name: "index_accounts_on_slug", unique: true
+  end
+
+  create_table "active_storage_attachments", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.bigint "record_id", null: false
+    t.string "record_type", null: false
+    t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id"
+    t.index ["record_type", "record_id", "name", "blob_id"], name: "index_active_storage_attachments_uniqueness", unique: true
+  end
+
+  create_table "active_storage_blobs", force: :cascade do |t|
+    t.bigint "byte_size", null: false
+    t.string "checksum"
+    t.string "content_type"
+    t.datetime "created_at", null: false
+    t.string "filename", null: false
+    t.string "key", null: false
+    t.text "metadata"
+    t.string "service_name", null: false
+    t.index ["key"], name: "index_active_storage_blobs_on_key", unique: true
+  end
+
+  create_table "active_storage_variant_records", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.string "variation_digest", null: false
+    t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
   create_table "agentkit_agent_logs", force: :cascade do |t|
@@ -432,6 +460,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_25_022506) do
     t.index ["account_id"], name: "index_garments_on_account_id"
   end
 
+  create_table "skin_captures", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.datetime "analysed_at"
+    t.jsonb "attestation", default: {}, null: false
+    t.bigint "consumer_id"
+    t.datetime "created_at", null: false
+    t.string "failure_reason"
+    t.string "failure_strictness"
+    t.string "image_url"
+    t.bigint "skin_profile_id"
+    t.string "source", default: "url", null: false
+    t.string "status", default: "unverified", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "created_at"], name: "index_skin_captures_on_account_id_and_created_at"
+    t.index ["account_id"], name: "index_skin_captures_on_account_id"
+    t.index ["consumer_id"], name: "index_skin_captures_on_consumer_id"
+    t.index ["failure_reason"], name: "index_skin_captures_on_failure_reason"
+    t.index ["source", "status"], name: "index_skin_captures_on_source_and_status"
+  end
+
   create_table "skin_profiles", force: :cascade do |t|
     t.datetime "analyzed_at"
     t.bigint "consumer_id", null: false
@@ -483,6 +531,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_25_022506) do
     t.index ["garment_id"], name: "index_vto_results_on_garment_id"
   end
 
+  add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "agentkit_agent_logs", "users"
   add_foreign_key "agentkit_artifacts", "agentkit_runs", column: "run_id"
   add_foreign_key "agentkit_code_generations", "agentkit_evolution_items", column: "evolution_item_id"
@@ -498,6 +548,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_25_022506) do
   add_foreign_key "api_usage_counters", "accounts"
   add_foreign_key "consumers", "accounts"
   add_foreign_key "garments", "accounts"
+  add_foreign_key "skin_captures", "accounts"
+  add_foreign_key "skin_captures", "consumers"
   add_foreign_key "skin_profiles", "consumers"
   add_foreign_key "total_look_recommendations", "accounts"
   add_foreign_key "total_look_recommendations", "consumers"
