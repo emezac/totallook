@@ -149,21 +149,23 @@ module YouCam
       payload
     end
 
-    # The jewellery envelope, pinned against the live API without ever creating
-    # a task: leave one half deliberately incomplete and the validator names
-    # what the other half is still missing, path included.
+    # The jewellery payload. Both halves are required — the envelope does not
+    # replace the flat file keys, it REFERENCES them.
     #
-    #   {}                                   → the six top-level alternatives
-    #   source_info:{}, object_infos:[{}]    → [Path '/source_info'] needs "name"
-    #   both with name + files but no src    → only src_file_url | src_file_id
+    # `name` is not a label. The OpenAPI spec calls it "The source url or File
+    # ID": the flat keys declare which files exist, and each half of the
+    # envelope points at one by url/id and hangs its own settings off it. That
+    # is how a bracelet gets its own wearing location and anchor points while
+    # several pieces are placed in one call.
     #
-    # Each half needs a name, and object_infos is a list because these engines
-    # can place several pieces at once, each with its own settings (the bracelet
-    # docs describe wearing location, shadow intensity and anchor points here).
-    def nested_vto_payload(cfg, person_image_url, garment_image_url)
+    # Confirmed against the live validator without creating a task: drop one
+    # flat key and it complains about exactly that key, nothing else.
+    def nested_vto_payload(_cfg, person_image_url, garment_image_url)
       {
-        source_info:  { name: "source", src_file_url: person_image_url },
-        object_infos: [{ name: cfg[:category].to_s, ref_file_urls: [garment_image_url] }]
+        src_file_url:  person_image_url,
+        ref_file_urls: [garment_image_url],
+        source_info:   { name: person_image_url },
+        object_infos:  [{ name: garment_image_url }]
       }
     end
 

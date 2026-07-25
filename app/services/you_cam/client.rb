@@ -79,7 +79,8 @@ module YouCam
   #   cloth-v3        src_file_url + ref_file_url  + garment_category (required)
   #   shoes/bag/      src_file_url + ref_file_url  + gender (required — the API
   #   hat/scarf       asks for it on all four, not just shoes and bag)
-  #   2d-vto/*        source_info + object_infos (nested, each named), no gender
+  #   2d-vto/*        src_file_url + ref_file_urls PLUS a source_info /
+  #                   object_infos envelope referencing them, no gender
   #
   # necklace, watch and bracelet answered 404 at the bare path: the jewellery
   # engines live under 2d-vto/.
@@ -99,10 +100,9 @@ module YouCam
     # which is what lets the bracelet endpoint carry per-object settings
     # (wearing location, anchor points, shadow intensity).
     #
-    # Every required property was read from the live validator rather than
-    # guessed: the flat keys this endpoint's own docs describe are rejected,
-    # and the envelope's inner requirements (including a `name` on each half)
-    # come back with their JSON path attached. See nested_vto_payload.
+    # Flat file keys AND a source_info/object_infos envelope that references
+    # them by url. Taken from the published OpenAPI schema and confirmed
+    # against the live validator. See nested_vto_payload.
     "necklace" => { feature: "2d-vto/necklace", gender: false, shape: :nested },
     "watch"    => { feature: "2d-vto/watch",    gender: false, shape: :nested },
     "bracelet" => { feature: "2d-vto/bracelet", gender: false, shape: :nested },

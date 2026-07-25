@@ -55,29 +55,37 @@ RSpec.describe "Virtual try-on routing" do
       end
     end
 
-    it "wraps the images in source_info and object_infos" do
+    # Both halves are required. The envelope does not replace the flat keys —
+    # it references them, which is what lets each piece carry its own settings.
+    it "sends the flat file keys and an envelope pointing at them" do
       payload = payload_for("necklace")
 
-      expect(payload).to match(
-        source_info:  { name: "source", src_file_url: "https://e.com/p.jpg" },
-        object_infos: [{ name: "necklace", ref_file_urls: ["https://e.com/g.jpg"] }]
+      expect(payload).to eq(
+        src_file_url:  "https://e.com/p.jpg",
+        ref_file_urls: ["https://e.com/g.jpg"],
+        source_info:   { name: "https://e.com/p.jpg" },
+        object_infos:  [{ name: "https://e.com/g.jpg" }]
       )
-      # A list: these engines can place several pieces at once.
-      expect(payload[:object_infos]).to be_an(Array)
     end
 
-    # The validator reported this one with its path attached:
-    # [Path '/source_info'] Object has missing required properties (["name"]).
-    it "names each half, which the validator requires" do
+    # "name" is the url or File ID, per the OpenAPI schema — not a label.
+    it "names each half by the file it refers to" do
       %w[necklace watch bracelet earring].each do |category|
         payload = payload_for(category)
-        expect(payload[:source_info][:name]).to be_present
-        expect(payload[:object_infos].first[:name]).to eq(category)
+        expect(payload[:source_info][:name]).to eq(payload[:src_file_url])
+        expect(payload[:object_infos].first[:name]).to eq(payload[:ref_file_urls].first)
       end
     end
 
-    it "sends none of the flat keys the envelope replaces" do
-      expect(payload_for("bracelet").keys).to contain_exactly(:source_info, :object_infos)
+    # A list: these engines place several pieces in one call, each with its own
+    # parameter block.
+    it "keeps object_infos a list" do
+      expect(payload_for("bracelet")[:object_infos]).to be_an(Array)
+    end
+
+    it "sends every key the endpoint requires" do
+      expect(payload_for("bracelet").keys)
+        .to contain_exactly(:src_file_url, :ref_file_urls, :source_info, :object_infos)
     end
   end
 
