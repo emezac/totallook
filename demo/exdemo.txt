@@ -1,0 +1,2 @@
+cd demo/adk_web_demo
+adk web

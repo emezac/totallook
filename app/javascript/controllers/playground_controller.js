@@ -3,14 +3,16 @@ import { Controller } from "@hotwired/stimulus"
 // Live try-on playground on the storefront. Calls the same-origin A2A endpoint
 // with the demo store's key and renders the resulting virtual try-on.
 export default class extends Controller {
-  static values = { endpoint: String, key: String, body: String }
+  static values = { endpoint: String, key: String, body: String, consumerRef: String }
   static targets = [
     "garment", "button", "hint", "placeholder", "image", "spinner",
-    "meta", "metaName", "fitNum", "fitBar", "fitBox", "error"
+    "meta", "metaName", "fitNum", "fitBar", "fitBox", "error", "bodyInput",
+    "personPreview", "garmentPreview", "engine"
   ]
 
   connect() {
     this.selectedSku = this.firstSku()
+    this.bodyFile = null
   }
 
   firstSku() {
@@ -22,6 +24,16 @@ export default class extends Controller {
     const btn = event.currentTarget
     this.garmentTargets.forEach((g) => g.classList.toggle("is-selected", g === btn))
     this.selectedSku = btn.dataset.sku
+    if (this.hasGarmentPreviewTarget) this.garmentPreviewTarget.src = btn.dataset.image
+  }
+
+  chooseBody(event) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    this.bodyFile = file
+    if (this.personObjectUrl) URL.revokeObjectURL(this.personObjectUrl)
+    this.personObjectUrl = URL.createObjectURL(file)
+    this.personPreviewTarget.src = this.personObjectUrl
   }
 
   async run() {
@@ -31,18 +43,19 @@ export default class extends Controller {
     this.hide(this.metaTarget)
 
     try {
+      const form = new FormData()
+      form.append("garment_sku", this.selectedSku)
+      form.append("consumer_ref", this.consumerRefValue || "storefront_playground")
+      if (this.bodyFile) {
+        form.append("body_photo", this.bodyFile, this.bodyFile.name)
+      } else {
+        form.append("body_photo_url", this.bodyValue)
+      }
+
       const res = await fetch(this.endpointValue, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Accept": "application/json",
-          "X-A2A-Key": this.keyValue
-        },
-        body: JSON.stringify({
-          garment_sku: this.selectedSku,
-          body_photo_url: this.bodyValue,
-          consumer_ref: "storefront_playground"
-        })
+        headers: { "Accept": "application/json", "X-A2A-Key": this.keyValue },
+        body: form
       })
 
       const data = await res.json().catch(() => ({}))
@@ -78,6 +91,9 @@ export default class extends Controller {
 
     const g = data.garment || {}
     this.metaNameTarget.textContent = [g.name, g.sku].filter(Boolean).join(" · ")
+    if (this.hasEngineTarget) {
+      this.engineTarget.textContent = `${data.provider || "Perfect Corp"} · ${data.feature || "cloth-v3"} · generated output`
+    }
     const fit = typeof data.fit_confidence === "number" ? data.fit_confidence : null
     if (fit !== null) {
       const pct = Math.round(fit * 100)
@@ -102,4 +118,8 @@ export default class extends Controller {
 
   show(el) { if (el) el.hidden = false }
   hide(el) { if (el) el.hidden = true }
+
+  disconnect() {
+    if (this.personObjectUrl) URL.revokeObjectURL(this.personObjectUrl)
+  }
 }

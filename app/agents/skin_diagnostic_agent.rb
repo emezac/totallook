@@ -10,11 +10,11 @@ class SkinDiagnosticAgent < ApplicationAgent
   # time. `selfie_url` remains supported for A2A callers that hand us a URL.
   def call(consumer, selfie_url: nil, capture: nil)
     capture ||= implicit_capture(consumer, selfie_url)
-    url = capture&.image_url || selfie_url
-    raise ArgumentError, "a selfie_url or a capture is required" if url.blank?
+    source = capture&.analysable || selfie_url
+    raise ArgumentError, "a selfie_url or a capture is required" if source.blank?
 
-    color_data = you_cam.facial_color_tones(image_url: url, strictness: strictness_for(capture))
-    skin_data  = you_cam.skin_analysis(image_url: url)
+    color_data = you_cam.facial_color_tones(image_url: source, strictness: strictness_for(capture))
+    skin_data  = you_cam.skin_analysis(image_url: source)
 
     profile = consumer.skin_profiles.create!(
       undertone:          color_data["undertone"],

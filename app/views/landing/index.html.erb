@@ -1,254 +1,224 @@
-<% content_for :title, "TotalLook — The mirror that thinks" %>
+<% content_for :title, "TotalLook — Agentic commerce infrastructure for fashion" %>
 
-<div class="landing">
-
-  <!-- ═══════════════════════════════════════════════════════════ HERO -->
-  <section class="bleed hero on-dark">
-    <div class="hero-media">
-      <img src="https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1600&q=80"
-           alt="" loading="eager" onerror="this.style.display='none'">
-    </div>
-    <div class="hero-inner">
-      <div class="kicker">TotalLook — Fashion Intelligence</div>
-      <h1 class="hero-title">The mirror<br><em>that thinks.</em></h1>
-      <p class="hero-deck">
-        An agent-native styling studio. Facial colour analysis, inclusive fit and
-        hyper-realistic virtual try-on — composed by AI, delivered to any store
-        over a single protocol.
+<div class="landing platform-landing">
+  <section class="bleed platform-hero on-dark">
+    <div class="platform-hero-grid" aria-hidden="true"></div>
+    <div class="platform-hero-inner">
+      <div class="platform-eyebrow">
+        <span class="live-dot"></span>
+        B2B2C agent infrastructure for fashion commerce
+      </div>
+      <h1>Make your storefront<br><em>agentic.</em></h1>
+      <p class="platform-hero-copy">
+        TotalLook is the gateway between a retailer's customer experience and a
+        network of specialist fashion agents. Your customer stays in your store.
+        Your brand owns the relationship. TotalLook coordinates the intelligence.
       </p>
       <div class="hero-cta">
-        <a class="btn btn-lg btn-invert" href="#playground">Try it on</a>
-        <a class="btn btn-lg btn-ghost" href="#stores">For stores</a>
+        <%= link_to "Enter a client storefront", storefront_demo_path, class: "btn btn-lg btn-invert" %>
+        <%= link_to "Open the control plane", hub_path, class: "btn btn-lg btn-ghost" %>
+      </div>
+      <div class="platform-proof">
+        <span>No TotalLook shopper account</span>
+        <span>Tenant-isolated</span>
+        <span>A2A-native</span>
+        <span>Human review built in</span>
       </div>
     </div>
   </section>
 
-  <!-- ════════════════════════════════════════════════════════ MARQUEE -->
-  <div class="bleed marquee" aria-hidden="true">
-    <div class="marquee-track">
-      <% 2.times do %>
-        <span>Skin AI</span><i>✦</i><span>Virtual Try-On</span><i>✦</i>
-        <span>Total Look</span><i>✦</i><span>Inclusive by Design</span><i>✦</i>
-        <span>Powered by Qwen</span><i>✦</i><span>YouCam AI</span><i>✦</i>
-        <span>A2A Protocol</span><i>✦</i>
-      <% end %>
+  <section class="platform-statement">
+    <div class="kicker">The product boundary</div>
+    <div class="platform-statement-grid">
+      <h2>TotalLook is not another<br><em>shopping destination.</em></h2>
+      <div>
+        <p class="lead">
+          It is the commerce intelligence layer retailers place behind the
+          experiences they already own: web, mobile, associate tools, chat and
+          autonomous shopping agents.
+        </p>
+        <p>
+          A shopper can arrive anonymously or signed in. The retailer sends only
+          an opaque customer reference and the inputs required for the requested
+          capability. The result returns to the retailer for presentation under
+          its own brand and privacy policy.
+        </p>
+      </div>
     </div>
-  </div>
+  </section>
 
-  <!-- ════════════════════════════════════════════════════ COLLECTIONS -->
-  <section class="collections">
+  <section class="bleed journey-band" id="journey">
+    <div class="journey-inner">
+      <div class="section-head">
+        <span class="idx">§ 01</span>
+        <h2>One journey. Two surfaces.</h2>
+        <span class="aside">The shopper never needs to visit TotalLook</span>
+      </div>
+
+      <div class="journey-flow">
+        <article class="journey-step is-client">
+          <span class="journey-num">01</span>
+          <span class="journey-owner">Client surface</span>
+          <h3>Retailer storefront</h3>
+          <p>The customer explores a look, uploads a body photo and asks the store's own assistant.</p>
+          <span class="journey-payload">brand UI · consent · customer context</span>
+        </article>
+        <div class="journey-arrow" aria-hidden="true">→</div>
+        <article class="journey-step is-gateway">
+          <span class="journey-num">02</span>
+          <span class="journey-owner">TotalLook control plane</span>
+          <h3>Tenant-aware gateway</h3>
+          <p>Authenticates the retailer, applies policy and routes the request to the right agents.</p>
+          <span class="journey-payload">A2A key · quotas · traceability</span>
+        </article>
+        <div class="journey-arrow" aria-hidden="true">→</div>
+        <article class="journey-step">
+          <span class="journey-num">03</span>
+          <span class="journey-owner">Agent network</span>
+          <h3>Specialist execution</h3>
+          <p>Fit, colour, inclusivity, selection and virtual try-on agents collaborate in sequence.</p>
+          <span class="journey-payload">deterministic rules · AI · HITL</span>
+        </article>
+        <div class="journey-arrow return" aria-hidden="true">↩</div>
+        <article class="journey-step is-result">
+          <span class="journey-num">04</span>
+          <span class="journey-owner">Back to the client</span>
+          <h3>Branded result</h3>
+          <p>The look, rationale and confidence return as structured data for the retailer to render.</p>
+          <span class="journey-payload">JSON response · your experience</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="platform-network">
     <div class="section-head">
-      <span class="idx">§ 01</span>
-      <h2>The Collections</h2>
-      <span class="aside">Four capabilities, one wardrobe</span>
+      <span class="idx">§ 02</span>
+      <h2>Publish. Discover. Consume.</h2>
+      <span class="aside">A marketplace of capabilities, not a monolithic app</span>
     </div>
+    <div class="network-grid">
+      <article>
+        <span class="network-index">A</span>
+        <h3>Create agents</h3>
+        <p>A retailer or partner packages proprietary expertise—catalog search, fit, styling or aftercare—as an agent.</p>
+      </article>
+      <article>
+        <span class="network-index">B</span>
+        <h3>Publish safely</h3>
+        <p>Agent cards describe contracts and capabilities while tenant policy controls who may invoke them.</p>
+      </article>
+      <article>
+        <span class="network-index">C</span>
+        <h3>Compose experiences</h3>
+        <p>Other stores and commerce clients combine those agents without rebuilding every specialist workflow.</p>
+      </article>
+    </div>
+  </section>
 
-    <% collections = [
-      { n: "N°01", tag: "Skin AI · YouCam", title: "Colour, measured",
-        copy: "The Facial Colour Tones analyser reads undertone, eyes and hair, then resolves a seasonal palette. Colour becomes a certainty, not a guess.",
-        img: "https://images.unsplash.com/photo-1512496015851-a90fb38ba796?w=1000&q=80" },
-      { n: "N°02", tag: "Virtual Try-On · face-less", title: "Wear it before you buy it",
-        copy: "Hyper-realistic apparel try-on from a garment image and a body photo — no selfie required. A fit-confidence score comes with every look.",
-        img: "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1000&q=80" },
-      { n: "N°03", tag: "Total Look · agentic", title: "A stylist, composed by agents",
-        copy: "Skin diagnosis, inclusive filtering, Qwen-driven selection and try-on run as one pipeline — and gracefully degrades to fashion-only when there's no face.",
-        img: "https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=1000&q=80" },
-      { n: "N°04", tag: "Inclusive · deterministic", title: "Fit by body, not by label",
-        copy: "The Inclusivity Guard filters by real measurements and adaptive needs — never by nominal sizes — so every recommendation actually fits.",
-        img: "https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=1000&q=80" }
-    ] %>
+  <section class="bleed surfaces on-dark">
+    <div class="surfaces-inner">
+      <div class="section-head on-dark-head">
+        <span class="idx">§ 03</span>
+        <h2>Front of house. Backstage.</h2>
+        <span class="aside">Designed for two very different users</span>
+      </div>
+      <div class="surface-grid">
+        <article class="surface-card client-card">
+          <div class="surface-bar">
+            <span>Aurora Atelier</span>
+            <span>aurora.example / shop</span>
+          </div>
+          <div class="client-preview">
+            <span class="client-label">For the shopper</span>
+            <h3>See the piece<br>on your body.</h3>
+            <p>A native retail interaction, powered invisibly by TotalLook.</p>
+            <%= link_to "Open live storefront demo →", storefront_demo_path %>
+          </div>
+        </article>
+        <article class="surface-card control-card">
+          <div class="surface-bar">
+            <span>TotalLook · Control plane</span>
+            <span>tenant / aurora</span>
+          </div>
+          <div class="control-preview">
+            <div class="control-metric"><b><%= @looks_count %></b><span>orchestrated looks</span></div>
+            <div class="control-metric"><b><%= @garments_count %></b><span>catalog items</span></div>
+            <div class="control-metric"><b><%= @brands_count %></b><span>active tenants</span></div>
+            <div class="control-route">
+              <span>request.route</span>
+              <code>retailer → total_look → vto</code>
+            </div>
+            <%= link_to "Inspect the operator hub →", hub_path %>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
 
-    <div class="collection-list">
-      <% collections.each do |c| %>
-        <article class="collection">
-          <div class="collection-media">
-            <img src="<%= c[:img] %>" alt="" loading="lazy" onerror="this.closest('.collection-media').classList.add('img-failed')">
-          </div>
-          <div class="collection-body">
-            <span class="collection-n"><%= c[:n] %></span>
-            <h3><%= c[:title] %></h3>
-            <p><%= c[:copy] %></p>
-            <span class="collection-tag"><%= c[:tag] %></span>
-          </div>
+  <section class="platform-controls">
+    <div class="section-head">
+      <span class="idx">§ 04</span>
+      <h2>The control plane retailers need</h2>
+      <span class="aside">Infrastructure beyond the model call</span>
+    </div>
+    <div class="controls-grid">
+      <% [
+        ["01", "Tenant isolation", "Every key resolves a store, catalog, limits and policy boundary."],
+        ["02", "Agent discovery", "Machine-readable cards make capabilities available to other agents and clients."],
+        ["03", "Deterministic guardrails", "Measurements and adaptive needs are enforced before generative selection."],
+        ["04", "Usage & quotas", "Invocations are metered per tenant and capability."],
+        ["05", "Human judgement", "Low confidence and high-risk looks move to a stylist review queue."],
+        ["06", "End-to-end evidence", "Every decision, tool call and handoff is visible in traceability."]
+      ].each do |n, title, copy| %>
+        <article>
+          <span><%= n %></span>
+          <h3><%= title %></h3>
+          <p><%= copy %></p>
         </article>
       <% end %>
     </div>
   </section>
 
-  <!-- ═════════════════════════════════════════════════════ PLAYGROUND -->
-  <section id="playground" class="bleed playground on-dark"
-           data-controller="playground"
-           data-playground-endpoint-value="/api/v1/a2a/tryon"
-           data-playground-key-value="<%= @playground_key %>"
-           data-playground-body-value="https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&q=80">
-    <div class="playground-inner">
-      <div class="section-head on-dark-head">
-        <span class="idx">§ 02</span>
-        <h2>The Playground</h2>
-        <span class="aside">Live · YouCam <%= @youcam_mode %></span>
-      </div>
-
-      <% if @playground_key.present? && @playground_garments.any? %>
-        <div class="play-grid">
-          <!-- Picker -->
-          <div class="play-pick">
-            <p class="play-lede">Choose a piece. Watch it worn — rendered live by the try-on agent.</p>
-            <div class="play-garments">
-              <% @playground_garments.each_with_index do |g, i| %>
-                <button type="button"
-                        class="play-garment<%= ' is-selected' if i.zero? %>"
-                        data-playground-target="garment"
-                        data-sku="<%= g.sku %>"
-                        data-action="click->playground#select">
-                  <span class="pg-figure">
-                    <% if g.image_url.present? %>
-                      <img src="<%= g.image_url %>" alt="<%= g.name %>" loading="lazy">
-                    <% end %>
-                    <i class="pg-color" style="background: <%= g.primary_color_hex || '#888' %>"></i>
-                  </span>
-                  <span class="pg-name"><%= g.name || g.sku %></span>
-                  <span class="pg-sku"><%= g.sku %></span>
-                </button>
-              <% end %>
-            </div>
-            <button type="button" class="btn btn-lg btn-invert" data-playground-target="button"
-                    data-action="click->playground#run">Try it on</button>
-            <p class="play-hint" data-playground-target="hint">
-              Real try-on can take a few seconds. Tip: <code>YOUCAM_MODE=fake</code> renders instantly for demos.
-            </p>
-          </div>
-
-          <!-- Result -->
-          <div class="play-result">
-            <div class="play-canvas" data-playground-target="canvas">
-              <div class="play-placeholder" data-playground-target="placeholder">
-                <span>Your look appears here</span>
-              </div>
-              <img data-playground-target="image" alt="" hidden>
-              <div class="play-spinner" data-playground-target="spinner" hidden><span></span></div>
-            </div>
-            <div class="play-meta" data-playground-target="meta" hidden>
-              <div class="play-meta-name" data-playground-target="metaName"></div>
-              <div class="fit" data-playground-target="fitBox">
-                <div class="num"><span data-playground-target="fitNum">—</span></div>
-                <div class="lbl">Fit confidence</div>
-                <div class="bar"><span data-playground-target="fitBar" style="width:0%"></span></div>
-              </div>
-            </div>
-            <p class="play-error" data-playground-target="error" hidden></p>
-          </div>
-        </div>
-      <% else %>
-        <div class="empty on-dark-empty">
-          Seed the demo data to enable the playground — <code>bin/rails db:seed</code>.
-        </div>
-      <% end %>
-    </div>
-  </section>
-
-  <!-- ═══════════════════════════════════════════════════ FEATURED LOOK -->
-  <% if @featured_look&.garment %>
-    <section class="feature">
-      <div class="section-head">
-        <span class="idx">§ 03</span>
-        <h2>Look of the moment</h2>
-        <span class="aside">Composed by the Total Look agent</span>
-      </div>
-      <div class="feature-grid">
-        <div class="feature-media">
-          <% vto = @featured_look.vto_result %>
-          <% look_img = vto ? url_for(vto.displayable_image) : @featured_look.garment.image_url %>
-          <% if look_img.present? && !look_img.start_with?("https://fake.") %>
-            <img src="<%= look_img %>" alt="<%= @featured_look.garment.name %>" loading="lazy"
-                 onerror="this.closest('.feature-media').classList.add('img-failed')">
-          <% elsif @featured_look.garment.image_url.present? %>
-            <img src="<%= @featured_look.garment.image_url %>" alt="" loading="lazy"
-                 onerror="this.closest('.feature-media').classList.add('img-failed')">
-          <% end %>
-          <span class="feature-ph">Virtual try-on</span>
-        </div>
-        <div class="feature-body">
-          <h3 class="feature-name"><%= @featured_look.garment.name %></h3>
-          <div class="feature-sku"><%= @featured_look.garment.sku %></div>
-          <% if @featured_look.rationale.present? %>
-            <blockquote class="feature-quote"><%= @featured_look.rationale %></blockquote>
-          <% end %>
-          <div class="swatches">
-            <div class="swatch">
-              <span class="chipcolor" style="background: <%= @featured_look.garment.primary_color_hex || '#888' %>"></span>
-              <span class="meta"><b><%= @featured_look.garment.primary_color_hex %></b>Primary colour</span>
-            </div>
-            <% if @featured_look.skin_profile %>
-              <div class="swatch">
-                <span class="meta"><b><%= @featured_look.skin_profile.undertone %></b><%= @featured_look.skin_profile.seasonal_palette %></span>
-              </div>
-            <% end %>
-          </div>
-        </div>
-      </div>
-    </section>
-  <% end %>
-
-  <!-- ══════════════════════════════════════════════════════ PRODUCT WALL -->
-  <% if @featured.present? %>
-    <section class="wall">
-      <div class="section-head">
-        <span class="idx">§ 04</span>
-        <h2>On the rail</h2>
-        <span class="aside"><%= @garments_count %> pieces across <%= @brands_count %> brands</span>
-      </div>
-      <div class="catalog">
-        <% @featured.each do |g| %>
-          <div class="garment-card">
-            <figure>
-              <% if g.image_url.present? %>
-                <img src="<%= g.image_url %>" alt="<%= g.name %>" loading="lazy">
-              <% end %>
-              <% if g.adaptive_friendly %><span class="adaptive">Adaptive</span><% end %>
-              <span class="colorbar" style="background: <%= g.primary_color_hex || '#888' %>"></span>
-            </figure>
-            <div class="nm"><%= g.name || g.sku %></div>
-            <div class="sk"><%= g.sku %></div>
-          </div>
-        <% end %>
-      </div>
-    </section>
-  <% end %>
-
-  <!-- ═══════════════════════════════════════════════════════════ STORES -->
-  <section id="stores" class="bleed stores on-dark">
-    <div class="stores-inner">
-      <div class="stores-copy">
-        <div class="kicker">For stores</div>
-        <h2 class="stores-title">Onboard in <em>two requests.</em></h2>
-        <p class="stores-deck">
-          TotalLook is agent-native. Any store self-registers, pushes its catalogue,
-          and calls face-less try-on — metered per plan, served over the A2A protocol.
-          No SDK, no face required.
+  <section class="bleed integration-band on-dark">
+    <div class="integration-inner">
+      <div>
+        <div class="kicker">One contract, any client</div>
+        <h2>Keep your storefront.<br><em>Add the intelligence.</em></h2>
+        <p>
+          Web, mobile, point of sale or another agent can invoke the same
+          tenant-scoped capability. TotalLook returns data, not a forced UI.
         </p>
-        <div class="stores-stats">
-          <div><b><%= @brands_count %></b><span>Brands</span></div>
-          <div><b><%= @garments_count %></b><span>Garments</span></div>
-          <div><b><%= @looks_count %></b><span>Looks styled</span></div>
-          <div><b><%= @avg_fit ? (@avg_fit * 100).round : '—' %><i>%</i></b><span>Avg fit</span></div>
+        <div class="privacy-note">
+          <strong>Privacy by boundary</strong>
+          No TotalLook login is required for shoppers. Client applications may
+          use an opaque, pseudonymous reference; retention and consent remain
+          explicit retailer responsibilities.
         </div>
       </div>
-      <div class="stores-code">
-        <div class="code-block dark">
-          <div class="code-head">POST · self-service onboarding</div>
-<pre>curl -X POST $HOST/api/v1/a2a/register \
+      <div class="code-block dark">
+        <div class="code-head">POST · retailer backend → TotalLook gateway</div>
+<pre>curl -X POST $TOTALLOOK/api/v1/a2a/invoke \
+  -H "X-A2A-Key: $AURORA_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"name":"Aurora Boutique"}'
-# → { "a2a_key": "key_aurora_…", … }
+  -d '{
+    "consumer_ref": "session_7f31",
+    "body_photo_url": "https://client.example/body.jpg"
+  }'
 
-curl -X POST $HOST/api/v1/a2a/tryon \
-  -H "X-A2A-Key: key_aurora_…" \
-  -d '{"garment_image_url":"https://…jpg",
-       "body_photo_url":"https://…jpg"}'
-# → { "vto_image_url": "…", "fit_confidence": 0.82 }</pre>
-        </div>
+# The retailer renders this response in its own UI.
+# → garment · rationale · vto_image_url · confidence</pre>
       </div>
     </div>
   </section>
 
+  <section class="platform-final">
+    <div class="kicker">See both sides of the system</div>
+    <h2>Start where the customer starts.</h2>
+    <p>Experience the retailer storefront first, then step backstage into TotalLook.</p>
+    <div class="hero-cta">
+      <%= link_to "Launch client demo", storefront_demo_path, class: "btn btn-lg btn-primary" %>
+      <%= link_to "View architecture", architecture_path, class: "btn btn-lg" %>
+    </div>
+  </section>
 </div>

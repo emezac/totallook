@@ -1,0 +1,21 @@
+Welcome to the TotalLook Engine reference architecture overview.
+
+TotalLook is a multi-tenant fashion AI platform operating via the Agent-to-Agent protocol.
+
+When an external retailer invokes the A2A API with a consumer's selfie and body photo, the A2A controller authenticates the key and isolates the tenant.
+
+The TotalLook Coordinator Agent then orchestrates a 6-stage agentic pipeline:
+
+First, the Skin Diagnostic Agent analyzes facial color tones via YouCam to derive skin depth, undertone, and seasonal palette.
+
+Second, the Inclusivity Guard Agent deterministically filters the brand catalog using body measurements and adaptive needs — zero LLM guesswork.
+
+Third, the LLM combines skin diagnostics, catalog candidates, and pgvector semantic memories to pick the optimal SKU.
+
+Fourth, the Styling VTO Agent generates a hyper-realistic try-on image using YouCam AI Clothes.
+
+Fifth, if fit confidence is low or for luxury outerwear, the workflow escalates to a human stylist via Human-In-The-Loop.
+
+Finally, recommendations, logs, and brand vector memories are persisted for continuous learning.
+
+TotalLook: Size is a measurement. Colour is a certainty.

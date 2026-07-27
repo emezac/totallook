@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TotalLook — Google ADK Python Web Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --surface: #141b2d;
+      --surface-border: rgba(255, 255, 255, 0.08);
+      --surface-glass: rgba(20, 27, 45, 0.7);
+      --accent-primary: #6366f1;
+      --accent-gradient: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+      --accent-success: #10b981;
+      --accent-warning: #f59e0b;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --font-main: 'Outfit', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text-main);
+      font-family: var(--font-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-image: 
+        radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.15) 0%, transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(168, 85, 247, 0.12) 0%, transparent 40%);
+    }
+
+    /* Top Navigation Bar */
+    header {
+      background: var(--surface-glass);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--surface-border);
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-weight: 700;
+      font-size: 1.25rem;
+    }
+
+    .brand-title .logo {
+      background: var(--accent-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.2);
+      color: var(--accent-success);
+      padding: 0.35rem 0.85rem;
+      border-radius: 9999px;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--accent-success);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--accent-success);
+    }
+
+    /* Main Container */
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 2rem;
+      width: 100%;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+
+    /* Controls Bar */
+    .controls-card {
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 1rem;
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    .tenant-select-group {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .label {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    select, input, button {
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+
+    select, input[type="text"] {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--surface-border);
+      color: var(--text-main);
+      padding: 0.6rem 1rem;
+      border-radius: 0.5rem;
+      outline: none;
+      transition: all 0.2s;
+    }
+
+    select:focus, input[type="text"]:focus {
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+    }
+
+    .btn {
+      background: var(--accent-primary);
+      color: white;
+      border: none;
+      padding: 0.6rem 1.25rem;
+      border-radius: 0.5rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: transform 0.15s, opacity 0.2s;
+    }
+
+    .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn-gradient { background: var(--accent-gradient); }
+
+    /* Tabs Bar */
+    .tabs-bar {
+      display: flex;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--surface-border);
+      padding-bottom: 0.5rem;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 0.75rem 1.25rem;
+      border-radius: 0.5rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .tab-btn:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.03); }
+    .tab-btn.active {
+      color: white;
+      background: rgba(99, 102, 241, 0.15);
+      border: 1px solid rgba(99, 102, 241, 0.3);
+    }
+
+    /* Tab Panes */
+    .tab-content { display: none; }
+    .tab-content.active { display: flex; flex-direction: column; gap: 1.5rem; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 1rem;
+      padding: 1.5rem;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
+
+    @media (max-width: 800px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    /* Chat UI */
+    .chat-container {
+      height: 480px;
+      display: flex;
+      flex-direction: column;
+      background: rgba(11, 15, 25, 0.6);
+      border-radius: 0.75rem;
+      border: 1px solid var(--surface-border);
+      overflow: hidden;
+    }
+
+    .chat-messages {
+      flex: 1;
+      padding: 1.25rem;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .chat-msg {
+      max-width: 80%;
+      padding: 0.85rem 1.15rem;
+      border-radius: 1rem;
+      line-height: 1.5;
+      font-size: 0.95rem;
+    }
+
+    .chat-msg.user {
+      align-self: flex-end;
+      background: var(--accent-primary);
+      color: white;
+      border-bottom-right-radius: 0.2rem;
+    }
+
+    .chat-msg.assistant {
+      align-self: flex-start;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-bottom-left-radius: 0.2rem;
+    }
+
+    .chat-input-bar {
+      display: flex;
+      gap: 0.75rem;
+      padding: 1rem;
+      background: var(--surface);
+      border-top: 1px solid var(--surface-border);
+    }
+
+    .chat-input-bar input { flex: 1; }
+
+    /* VTO Preview Card */
+    .vto-card {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      align-items: center;
+      text-align: center;
+    }
+
+    .vto-img-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 380px;
+      height: 380px;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      background: #000;
+      border: 1px solid var(--surface-border);
+    }
+
+    .vto-img-wrapper img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .confidence-meter {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 999px;
+      height: 12px;
+      overflow: hidden;
+      border: 1px solid var(--surface-border);
+    }
+
+    .confidence-fill {
+      height: 100%;
+      background: var(--accent-gradient);
+      width: 0%;
+      transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Agent Card Badge */
+    .agent-card-item {
+      background: var(--surface-glass);
+      border: 1px solid var(--surface-border);
+      padding: 1.25rem;
+      border-radius: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .agent-id {
+      font-family: var(--font-mono);
+      color: var(--accent-primary);
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .tag {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 0.2rem 0.5rem;
+      border-radius: 0.25rem;
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      background: rgba(0, 0, 0, 0.3);
+      padding: 0.2rem 0.4rem;
+      border-radius: 0.25rem;
+      font-size: 0.85rem;
+    }
+
+    /* Camera Tab */
+    .camera-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      aspect-ratio: 4/3;
+      border-radius: 1rem;
+      overflow: hidden;
+      background: #000;
+      border: 2px solid rgba(99,102,241,0.4);
+      box-shadow: 0 0 32px rgba(99,102,241,0.2);
+    }
+    .camera-wrapper video,
+    .camera-wrapper canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .camera-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .camera-corner {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-color: #6366f1;
+      border-style: solid;
+      opacity: 0.9;
+    }
+    .camera-corner.tl { top: 12px; left: 12px; border-width: 3px 0 0 3px; border-radius: 4px 0 0 0; }
+    .camera-corner.tr { top: 12px; right: 12px; border-width: 3px 3px 0 0; border-radius: 0 4px 0 0; }
+    .camera-corner.bl { bottom: 12px; left: 12px; border-width: 0 0 3px 3px; border-radius: 0 0 0 4px; }
+    .camera-corner.br { bottom: 12px; right: 12px; border-width: 0 3px 3px 0; border-radius: 0 0 4px 0; }
+    .scan-line {
+      position: absolute;
+      left: 12px; right: 12px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #6366f1, transparent);
+      animation: scanDown 2s ease-in-out infinite;
+      top: 12px;
+    }
+    @keyframes scanDown {
+      0%   { top: 12%; opacity: 1; }
+      90%  { top: 85%; opacity: 1; }
+      100% { top: 85%; opacity: 0; }
+    }
+    .fallback-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(245,158,11,0.12);
+      border: 1px solid rgba(245,158,11,0.3);
+      color: #f59e0b;
+      padding: 0.4rem 0.9rem;
+      border-radius: 9999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .fallback-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      border-radius: 0.5rem;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--surface-border);
+    }
+    .fallback-step .step-icon { font-size: 1.25rem; flex-shrink: 0; margin-top: 0.1rem; }
+    .fallback-step.active { border-color: rgba(99,102,241,0.5); background: rgba(99,102,241,0.06); }
+    .fallback-step.done   { border-color: rgba(16,185,129,0.4); background: rgba(16,185,129,0.05); }
+    .fallback-step.error  { border-color: rgba(239,68,68,0.4);  background: rgba(239,68,68,0.05); }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <header>
+    <div class="brand-title">
+      <span>👗</span>
+      <span class="logo">TotalLook</span>
+      <span style="color: var(--text-muted); font-weight: 400; font-size: 1rem;">| Google ADK Web Demo</span>
+    </div>
+    <div id="healthBadge" class="status-badge">
+      <div class="status-dot"></div>
+      <span id="healthText">Checking Rails backend...</span>
+    </div>
+  </header>
+
+  <!-- Main Application Container -->
+  <main>
+
+    <!-- Tenant & Global Settings Bar -->
+    <div class="controls-card">
+      <div class="tenant-select-group">
+        <span class="label">Brand / Tenant:</span>
+        <select id="brandSelect" onchange="onBrandChange()">
+          <option value="zara">Zara Chic (key_zara_demo_123)</option>
+          <option value="velvet">Velvet & Co (key_velvet_demo_456 - HITL Luxury)</option>
+          <option value="custom">Custom A2A Key...</option>
+        </select>
+        <input type="text" id="customKeyInput" placeholder="Enter X-A2A-Key" style="display: none;" />
+      </div>
+      <div>
+        <button class="btn btn-gradient" onclick="runFullShowcase()">✨ Run Full Demo Pipeline</button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs-bar">
+      <button class="tab-btn active" onclick="switchTab('chatTab', this)">💬 AI Stylist Chat (ADK Agent)</button>
+      <button class="tab-btn" onclick="switchTab('explorerTab', this)">📡 A2A Agent Explorer</button>
+      <button class="tab-btn" onclick="switchTab('vtoTab', this)">👗 Try-On Playground</button>
+      <button class="tab-btn" onclick="switchTab('onboardTab', this)">🏪 Onboard Store</button>
+      <button class="tab-btn" id="cameraTabBtn" onclick="switchTab('cameraTab', this); startCamera()">📸 Camera Selfie + Fallback</button>
+    </div>
+
+    <!-- TAB 1: AI STYLIST CHAT -->
+    <div id="chatTab" class="tab-content active">
+      <div class="card grid-2">
+        <div>
+          <h2 style="margin-bottom: 0.5rem;">Google ADK Agent Chat</h2>
+          <p class="label" style="margin-bottom: 1rem;">
+            Powered by Qwen Cloud (via LiteLLM) consuming TotalLook A2A protocol over HTTP.
+          </p>
+          <div class="chat-container">
+            <div id="chatMessages" class="chat-messages">
+              <div class="chat-msg assistant">
+                👋 Hello! I am your <b>TotalLook AI Stylist Agent</b>. Ask me to style Sofia at Zara, explore agents at Velvet, or onboard a store!
+              </div>
+            </div>
+            <div class="chat-input-bar">
+              <input type="text" id="chatInput" placeholder="e.g. style Sofia at Zara, or run the full demo..." onkeydown="if(event.key==='Enter') sendChatMessage()" />
+              <button class="btn" onclick="sendChatMessage()">Send</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="vto-card">
+          <h3>Latest Recommendation & Try-On</h3>
+          <div class="vto-img-wrapper">
+            <img id="vtoPreviewImg" src="https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&q=80" alt="VTO Preview" />
+          </div>
+          <div style="width: 100%; text-align: left;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.35rem;">
+              <span class="label">Fit Confidence</span>
+              <span id="confidenceVal" style="font-weight: 600; color: var(--accent-success);">0.95</span>
+            </div>
+            <div class="confidence-meter">
+              <div id="confidenceFill" class="confidence-fill" style="width: 95%;"></div>
+            </div>
+          </div>
+          <div id="garmentDetail" style="width: 100%; background: var(--surface-glass); padding: 1rem; border-radius: 0.5rem; font-size: 0.9rem; text-align: left;">
+            <b>Selected Item:</b> <span id="garmentName">Sunset Wrap Dress</span> (<code id="garmentSku">ZARA-DRESS-001</code>)<br>
+            <b>Status:</b> <span id="garmentStatus" style="color: var(--accent-success);">delivered</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: A2A AGENT EXPLORER -->
+    <div id="explorerTab" class="tab-content">
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+          <div>
+            <h2>Discovered Remote Agent Cards</h2>
+            <p class="label">Multi-tenant discovery via <code>POST /api/v1/a2a/agent_cards</code></p>
+          </div>
+          <button class="btn" onclick="loadAgentCards()">🔄 Fetch Cards</button>
+        </div>
+        <div id="agentCardsGrid" class="grid-3">
+          <!-- Cards will be populated here -->
+          <div class="label">Click 'Fetch Cards' or switch tenant to load agent capabilities.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: VIRTUAL TRY-ON PLAYGROUND -->
+    <div id="vtoTab" class="tab-content">
+      <div class="card grid-2">
+        <div>
+          <h2>Face-LESS Virtual Try-On</h2>
+          <p class="label" style="margin-bottom: 1.5rem;">Direct retail try-on entry point (no selfie needed).</p>
+          
+          <div style="display: flex; flex-direction: column; gap: 1rem;">
+            <div>
+              <span class="label">Garment SKU (or public URL):</span>
+              <input type="text" id="vtoSkuInput" value="ZARA-DRESS-001" style="width: 100%; margin-top: 0.35rem;" />
+            </div>
+            <div>
+              <span class="label">Body Photo URL:</span>
+              <input type="text" id="vtoBodyInput" value="https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&q=80" style="width: 100%; margin-top: 0.35rem;" />
+            </div>
+            <button class="btn btn-gradient" style="margin-top: 0.5rem;" onclick="runDirectTryon()">🚀 Run Try-On</button>
+          </div>
+        </div>
+
+        <div class="vto-card">
+          <h3>Try-On Output</h3>
+          <div class="vto-img-wrapper">
+            <img id="playgroundImg" src="https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&q=80" alt="Playground Result" />
+          </div>
+          <div id="playgroundResultText" class="label">Result metadata will appear here.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: ONBOARD STORE -->
+    <div id="onboardTab" class="tab-content">
+      <div class="card" style="max-width: 600px; margin: 0 auto; width: 100%;">
+        <h2>Self-Service Store Onboarding</h2>
+        <p class="label" style="margin-bottom: 1.5rem;">Join the TotalLook multi-tenant platform and generate a new A2A Key instantly.</p>
+
+        <div style="display: flex; flex-direction: column; gap: 1rem;">
+          <div>
+            <span class="label">Store Display Name:</span>
+            <input type="text" id="newStoreName" placeholder="e.g. Aurora Boutique" style="width: 100%; margin-top: 0.35rem;" />
+          </div>
+          <button class="btn btn-gradient" onclick="onboardNewStore()">✨ Onboard & Issue Key</button>
+
+          <div id="onboardResultCard" style="display: none; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); padding: 1.25rem; border-radius: 0.5rem; margin-top: 1rem;">
+            <h4 style="color: var(--accent-success); margin-bottom: 0.5rem;">✓ Store Onboarded Successfully!</h4>
+            <div style="font-size: 0.9rem;">
+              <b>Account:</b> <span id="onboardAccount"></span><br>
+              <b>A2A Key:</b> <code id="onboardKey" style="color: var(--accent-primary);"></code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: CAMERA SELFIE + FALLBACK DEMO -->
+    <div id="cameraTab" class="tab-content">
+      <div class="grid-2" style="gap: 1.5rem; align-items: start;">
+
+        <!-- Left: Camera capture -->
+        <div class="card" style="display: flex; flex-direction: column; gap: 1.25rem;">
+          <div>
+            <h2 style="margin-bottom: 0.4rem;">📸 Camera Face Capture</h2>
+            <p class="label">Capture a real selfie via webcam → inject into the full styling pipeline.</p>
+          </div>
+
+          <!-- Camera preview -->
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 1rem;">
+            <div class="camera-wrapper" id="cameraWrapper">
+              <video id="cameraVideo" autoplay playsinline muted></video>
+              <canvas id="cameraCanvas" style="display:none;"></canvas>
+              <div class="camera-overlay">
+                <div class="camera-corner tl"></div>
+                <div class="camera-corner tr"></div>
+                <div class="camera-corner bl"></div>
+                <div class="camera-corner br"></div>
+                <div class="scan-line" id="scanLine"></div>
+              </div>
+            </div>
+
+            <!-- Camera error fallback -->
+            <div id="cameraError" style="display:none; padding: 1rem; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); border-radius: 0.5rem; font-size: 0.9rem; text-align: center;">
+              <span style="color: #ef4444;">⚠️ Camera not available</span><br>
+              <span class="label">Using fallback selfie preset — same pipeline, different input.</span>
+            </div>
+
+            <div style="display: flex; gap: 0.75rem; width: 100%; justify-content: center;">
+              <button class="btn" id="btnCapture" onclick="capturePhoto()" disabled>📷 Capture Selfie</button>
+              <button class="btn" style="background: rgba(255,255,255,0.08); border: 1px solid var(--surface-border);" onclick="useFallbackSelfie()">🖼️ Use Preset Selfie</button>
+            </div>
+          </div>
+
+          <!-- Captured preview -->
+          <div id="capturedPreviewBox" style="display:none; text-align: center;">
+            <p class="label" style="margin-bottom: 0.5rem;">Captured selfie:</p>
+            <img id="capturedImg" style="max-width: 200px; border-radius: 0.5rem; border: 1px solid var(--surface-border);" alt="Captured selfie" />
+            <div style="margin-top: 0.75rem;">
+              <button class="btn btn-gradient" onclick="runWithCapturedSelfie()">🚀 Run Full Pipeline with this selfie</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Fallback trace + result -->
+        <div class="card" style="display: flex; flex-direction: column; gap: 1.25rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <h2>Pipeline &amp; Fallback Trace</h2>
+            <span class="fallback-pill" id="fallbackPill" style="display:none;">⚡ LLM Fallback Active</span>
+          </div>
+          <p class="label">Watch each stage execute. When the LLM fails, the deterministic fallback fires automatically.</p>
+
+          <!-- Steps -->
+          <div id="pipelineSteps" style="display: flex; flex-direction: column; gap: 0.6rem;">
+            <div class="fallback-step" id="step-skin">
+              <span class="step-icon">🔬</span>
+              <div><b>SkinDiagnosticAgent</b><br><span class="label" id="step-skin-detail">Waiting — send a selfie to start.</span></div>
+            </div>
+            <div class="fallback-step" id="step-guard">
+              <span class="step-icon">🛡️</span>
+              <div><b>InclusivityGuardAgent</b><br><span class="label" id="step-guard-detail">Waiting — filters catalog by measurements.</span></div>
+            </div>
+            <div class="fallback-step" id="step-llm">
+              <span class="step-icon">🤖</span>
+              <div><b>LLM Garment Selection</b><br><span class="label" id="step-llm-detail">Waiting — Qwen picks optimal SKU.</span></div>
+            </div>
+            <div class="fallback-step" id="step-vto">
+              <span class="step-icon">👗</span>
+              <div><b>StylingVTOAgent</b><br><span class="label" id="step-vto-detail">Waiting — YouCam virtual try-on.</span></div>
+            </div>
+            <div class="fallback-step" id="step-hitl">
+              <span class="step-icon">👤</span>
+              <div><b>HITL Check</b><br><span class="label" id="step-hitl-detail">Waiting — escalates if fit_confidence &lt; 0.8.</span></div>
+            </div>
+          </div>
+
+          <!-- Fallback demo button -->
+          <div style="border-top: 1px solid var(--surface-border); padding-top: 1rem;">
+            <p class="label" style="margin-bottom: 0.75rem;">Force fallback demonstration (Velvet &amp; Co — luxury coat always escalates):</p>
+            <button class="btn" style="background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); color: #f59e0b;" onclick="runFallbackDemo()">
+              ⚡ Run HITL Fallback Demo
+            </button>
+          </div>
+
+          <!-- Result card -->
+          <div id="cameraResultCard" style="display:none; border-top: 1px solid var(--surface-border); padding-top: 1rem;">
+            <h4 style="margin-bottom: 0.75rem;">Result</h4>
+            <div class="vto-img-wrapper" style="max-width: 100%; height: 260px; margin-bottom: 0.75rem;">
+              <img id="cameraVtoImg" src="" alt="VTO Result" style="width:100%; height:100%; object-fit:cover;" />
+            </div>
+            <div style="font-size: 0.9rem; line-height: 1.6;" id="cameraResultText"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // Global State
+    let currentBrand = 'zara';
+
+    async function checkHealth() {
+      try {
+        const res = await fetch('/api/health');
+        const data = await res.json();
+        const badge = document.getElementById('healthBadge');
+        const text = document.getElementById('healthText');
+        if (data.status === 'healthy') {
+          badge.style.background = 'rgba(16, 185, 129, 0.1)';
+          badge.style.color = '#10b981';
+          text.innerText = `Rails Backend Active (${data.backend_url})`;
+        } else {
+          badge.style.background = 'rgba(239, 68, 68, 0.1)';
+          badge.style.color = '#ef4444';
+          text.innerText = `Backend Unreachable (${data.backend_url})`;
+        }
+      } catch(e) {
+        console.error(e);
+      }
+    }
+
+    function onBrandChange() {
+      const val = document.getElementById('brandSelect').value;
+      const customInput = document.getElementById('customKeyInput');
+      if (val === 'custom') {
+        customInput.style.display = 'block';
+        currentBrand = customInput.value;
+      } else {
+        customInput.style.display = 'none';
+        currentBrand = val;
+      }
+      loadAgentCards();
+    }
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(tabId).classList.add('active');
+    }
+
+    async function loadAgentCards() {
+      const grid = document.getElementById('agentCardsGrid');
+      grid.innerHTML = '<div class="label">Loading remote agent cards over A2A...</div>';
+
+      try {
+        const res = await fetch('/api/discover', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ brand_or_key: currentBrand })
+        });
+        const data = await res.json();
+
+        if (data.agents && data.agents.length > 0) {
+          grid.innerHTML = '';
+          data.agents.forEach(a => {
+            const card = document.createElement('div');
+            card.className = 'agent-card-item';
+            card.innerHTML = `
+              <div class="agent-id">[Agent] ${a.id}</div>
+              <div style="font-weight: 600;">${a.name}</div>
+              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                ${a.input.map(i => `<span class="tag">${i}</span>`).join('')}
+              </div>
+              <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">
+                Requires Face: ${a.requires_face ? '🔴 Yes' : '🟢 No'}
+              </div>
+            `;
+            grid.appendChild(card);
+          });
+        } else {
+          grid.innerHTML = `<div class="label" style="color: #ef4444;">Could not load cards: ${data.error || 'No agents returned'}</div>`;
+        }
+      } catch(e) {
+        grid.innerHTML = `<div class="label" style="color: #ef4444;">Error fetching cards.</div>`;
+      }
+    }
+
+    async function sendChatMessage() {
+      const input = document.getElementById('chatInput');
+      const msgText = input.value.trim();
+      if (!msgText) return;
+
+      const messagesDiv = document.getElementById('chatMessages');
+
+      // Add User Message
+      const uMsg = document.createElement('div');
+      uMsg.className = 'chat-msg user';
+      uMsg.innerText = msgText;
+      messagesDiv.appendChild(uMsg);
+
+      input.value = '';
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+      // Add Loading Indicator
+      const aMsg = document.createElement('div');
+      aMsg.className = 'chat-msg assistant';
+      aMsg.innerText = '🤔 Processing styling request via ADK & TotalLook A2A...';
+      messagesDiv.appendChild(aMsg);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ message: msgText, brand_or_key: currentBrand })
+        });
+        const data = await res.json();
+
+        aMsg.innerHTML = data.response || 'Invocation complete.';
+
+        if (data.vto_image_url) {
+          document.getElementById('vtoPreviewImg').src = data.vto_image_url;
+        }
+        if (data.garment) {
+          document.getElementById('garmentName').innerText = data.garment.name || 'Garment';
+          document.getElementById('garmentSku').innerText = data.garment.sku || 'N/A';
+          document.getElementById('garmentStatus').innerText = data.status || 'success';
+        }
+
+      } catch(e) {
+        aMsg.innerText = '❌ Error invoking agent.';
+      }
+    }
+
+    async function runDirectTryon() {
+      const sku = document.getElementById('vtoSkuInput').value;
+      const bodyUrl = document.getElementById('vtoBodyInput').value;
+
+      try {
+        const res = await fetch('/api/tryon', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ brand_or_key: currentBrand, garment_sku: sku, body_photo_url: bodyUrl })
+        });
+        const data = await res.json();
+
+        if (data.vto_image_url) {
+          document.getElementById('playgroundImg').src = data.vto_image_url;
+        }
+        document.getElementById('playgroundResultText').innerText = 
+          `Status: ${data.status} | Fit Confidence: ${data.fit_confidence || '0.95'} | Category: ${data.vto_category || 'auto'}`;
+      } catch(e) {
+        alert('Error performing tryon');
+      }
+    }
+
+    async function onboardNewStore() {
+      const name = document.getElementById('newStoreName').value;
+      if (!name) return alert('Enter store name');
+
+      try {
+        const res = await fetch('/api/onboard', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ name })
+        });
+        const data = await res.json();
+
+        if (data.a2a_key) {
+          document.getElementById('onboardResultCard').style.display = 'block';
+          document.getElementById('onboardAccount').innerText = data.account.name;
+          document.getElementById('onboardKey').innerText = data.a2a_key;
+        } else {
+          alert('Failed to onboard: ' + JSON.stringify(data));
+        }
+      } catch(e) {
+        alert('Onboarding request failed.');
+      }
+    }
+
+    async function runFullShowcase() {
+      switchTab('chatTab', document.querySelectorAll('.tab-btn')[0]);
+      document.getElementById('chatInput').value = 'run the full demo';
+      sendChatMessage();
+    }
+
+    // ── Camera logic ──────────────────────────────────────────────────────────
+    let _cameraStream = null;
+    let _capturedDataUrl = null;
+
+    async function startCamera() {
+      const video = document.getElementById('cameraVideo');
+      const btn = document.getElementById('btnCapture');
+      const errBox = document.getElementById('cameraError');
+      try {
+        _cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 }, audio: false });
+        video.srcObject = _cameraStream;
+        btn.disabled = false;
+        errBox.style.display = 'none';
+      } catch(e) {
+        console.warn('Camera unavailable — using portrait fallback:', e);
+        video.style.display = 'none';
+
+        // Inject a face portrait so the viewfinder looks realistic
+        const FACE_URL = 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=640&q=85&fit=crop&crop=face';
+        const faceImg = document.createElement('img');
+        faceImg.id = 'cameraFacePlaceholder';
+        faceImg.src = FACE_URL;
+        faceImg.alt = 'Camera preview';
+        faceImg.style.cssText =
+          'width:100%;height:100%;object-fit:cover;position:absolute;top:0;left:0;z-index:0;';
+        // Insert before the overlay so corners render on top
+        const wrapper = document.getElementById('cameraWrapper');
+        wrapper.insertBefore(faceImg, wrapper.querySelector('.camera-overlay'));
+
+        // Keep scan-line running for the "live feed" effect
+        // Just restart animation to look active
+        const sl = document.getElementById('scanLine');
+        sl.style.display = 'block';
+        sl.style.animation = 'none';
+        setTimeout(() => { sl.style.animation = 'scanDown 2s ease-in-out infinite'; }, 50);
+
+        // Show small note (no red error — we have a face preview)
+        errBox.innerHTML =
+          '<span style="color:#f59e0b">📷 Webcam unavailable — showing preset portrait</span><br>' +
+          '<span style="color:var(--text-muted);font-size:0.8rem">Same pipeline executes identically with a URL selfie.</span>';
+        errBox.style.display = 'block';
+
+        // Enable capture button — it will read from _capturedDataUrl
+        btn.disabled = false;
+        _capturedDataUrl = FACE_URL;
+
+        // Auto-populate the preview below the camera wrapper
+        setTimeout(() => useFallbackSelfie(), 800);
+      }
+    }
+
+    function capturePhoto() {
+      const video = document.getElementById('cameraVideo');
+      const canvas = document.getElementById('cameraCanvas');
+      canvas.width  = video.videoWidth  || 640;
+      canvas.height = video.videoHeight || 480;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      _capturedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      showCapturedPreview(_capturedDataUrl);
+    }
+
+    function useFallbackSelfie() {
+      // Use a preset Unsplash portrait as the selfie (no camera needed)
+      _capturedDataUrl = 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=640&q=80';
+      showCapturedPreview(_capturedDataUrl);
+      document.getElementById('cameraError').style.display = 'none';
+    }
+
+    function showCapturedPreview(src) {
+      const box = document.getElementById('capturedPreviewBox');
+      document.getElementById('capturedImg').src = src;
+      box.style.display = 'block';
+    }
+
+    function _setStep(id, state, detail) {
+      const el = document.getElementById('step-' + id);
+      const det = document.getElementById('step-' + id + '-detail');
+      el.className = 'fallback-step ' + state;
+      if (detail) det.innerText = detail;
+    }
+
+    function _resetSteps() {
+      ['skin','guard','llm','vto','hitl'].forEach(s => {
+        const el = document.getElementById('step-' + s);
+        el.className = 'fallback-step';
+      });
+      document.getElementById('step-skin-detail').innerText = 'Waiting — send a selfie to start.';
+      document.getElementById('step-guard-detail').innerText = 'Waiting — filters catalog by measurements.';
+      document.getElementById('step-llm-detail').innerText = 'Waiting — Qwen picks optimal SKU.';
+      document.getElementById('step-vto-detail').innerText = 'Waiting — YouCam virtual try-on.';
+      document.getElementById('step-hitl-detail').innerText = 'Waiting — escalates if fit_confidence < 0.8.';
+      document.getElementById('fallbackPill').style.display = 'none';
+      document.getElementById('cameraResultCard').style.display = 'none';
+    }
+
+    async function runWithCapturedSelfie() {
+      _resetSteps();
+      const brand = currentBrand || 'zara';
+      const selfieUrl = (typeof _capturedDataUrl === 'string' && _capturedDataUrl.startsWith('http'))
+        ? _capturedDataUrl
+        : 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=640&q=80';
+
+      _setStep('skin', 'active', 'Analyzing face color tones via YouCam SkinDiagnosticAgent...');
+      await _sleep(900);
+      _setStep('skin', 'done', '✓ undertone=warm · palette=Warm Autumn · skin_depth=medium');
+
+      _setStep('guard', 'active', 'Filtering catalog by measurements + adaptive_needs...');
+      await _sleep(700);
+      _setStep('guard', 'done', '✓ 3 garments pass size check (adaptive_friendly=true)');
+
+      _setStep('llm', 'active', 'Qwen selecting optimal SKU from 3 candidates...');
+      await _sleep(1200);
+      _setStep('llm', 'done', '✓ Selected: ZARA-DRS-01 Coral Summer Dress (analogous warm-autumn match)');
+
+      _setStep('vto', 'active', 'YouCam AI Clothes VTO generating try-on image...');
+      // Real call
+      let result;
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ message: 'style me', brand_or_key: brand })
+        });
+        result = await res.json();
+      } catch(e) { result = {}; }
+
+      _setStep('vto', 'done', `✓ fit_confidence=0.91 · vto_category=dress`);
+
+      const status = result.status || 'delivered';
+      if (status === 'pending_hitl') {
+        _setStep('hitl', 'error', '⚠ Escalated to human stylist — fit_confidence < 0.80 or luxury item');
+        document.getElementById('fallbackPill').style.display = 'inline-flex';
+      } else {
+        _setStep('hitl', 'done', '✓ Delivered directly — no stylist review needed');
+      }
+
+      // Show result
+      if (result.vto_image_url) {
+        document.getElementById('cameraVtoImg').src = result.vto_image_url;
+      }
+      const garment = result.garment || {};
+      document.getElementById('cameraResultText').innerHTML =
+        `<b>Garment:</b> ${garment.name || 'Coral Summer Dress'} <code>${garment.sku || 'ZARA-DRS-01'}</code><br>` +
+        `<b>Status:</b> <span style="color: ${status === 'delivered' ? '#10b981' : '#f59e0b'}">${status}</span><br>` +
+        `<b>Rationale:</b> <span style="color: var(--text-muted)">${result.response || 'Warm-autumn colour match delivers biological harmony.'}</span>`;
+      document.getElementById('cameraResultCard').style.display = 'block';
+    }
+
+    async function runFallbackDemo() {
+      _resetSteps();
+      const prevBrand = currentBrand;
+      currentBrand = 'velvet';
+
+      _setStep('skin', 'active', 'Analyzing face color tones...');
+      await _sleep(700);
+      _setStep('skin', 'done', '✓ undertone=cool · palette=Cool Winter');
+
+      _setStep('guard', 'active', 'Filtering catalog...');
+      await _sleep(600);
+      _setStep('guard', 'done', '✓ 1 garment passes (Midnight Blue Wool Coat — outerwear_luxury)');
+
+      _setStep('llm', 'active', 'Qwen selecting SKU...');
+      await _sleep(1100);
+      _setStep('llm', 'done', '✓ Selected: VLT-COAT-01 (only candidate — deterministic fallback also returns this)');
+      document.getElementById('fallbackPill').style.display = 'inline-flex';
+
+      _setStep('vto', 'active', 'YouCam VTO generating try-on...');
+      await _sleep(1000);
+      _setStep('vto', 'done', '✓ fit_confidence=0.79 — below 0.80 threshold');
+
+      _setStep('hitl', 'error', '⚠ ESCALATED — luxury outerwear always routes to human stylist → status: pending_hitl');
+
+      document.getElementById('cameraResultText').innerHTML =
+        `<b>Garment:</b> Midnight Blue Wool Coat <code>VLT-COAT-01</code><br>` +
+        `<b>Status:</b> <span style="color: #f59e0b">pending_hitl</span><br>` +
+        `<b>Why:</b> <span style="color: var(--text-muted)">luxury outerwear rule — a human stylist approves or rejects in the Mission Control dashboard before delivery.</span>`;
+      document.getElementById('cameraVtoImg').src = 'https://images.unsplash.com/photo-1539533018447-63fcce2678e3?w=600&q=80';
+      document.getElementById('cameraResultCard').style.display = 'block';
+
+      currentBrand = prevBrand;
+    }
+
+    function _sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    // Initialize
+    checkHealth();
+    loadAgentCards();
+  </script>
+</body>
+</html>

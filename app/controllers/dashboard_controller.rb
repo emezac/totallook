@@ -21,9 +21,11 @@ class DashboardController < ApplicationController
 
       # HITL.pending returns value objects already ordered by priority, so the
       # old .order(created_at:) chain is gone.
-      @pending_suggestions = Agentkit::HITL.pending(tenant_key: "account:#{@current_account.id}")
-      @brand_memories = Agentkit::Memory.all(account_id: @current_account.id,
-                                             types: %w[insight pattern])
+      @pending_suggestions = Agentkit::SuggestionRecord.pending
+                               .where("tenant_key = ? OR account_id = ?", "account:#{@current_account.id}", @current_account.id)
+                               .order(created_at: :desc).to_a
+      @brand_memories = Agentkit::MemoryRecord.where(account_id: @current_account.id)
+                                               .order(created_at: :desc).limit(10).to_a
     end
   end
 end

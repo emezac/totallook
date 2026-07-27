@@ -1,0 +1,334 @@
+<% content_for :title, "Aurora Atelier — AI fitting room" %>
+
+<div class="client-storefront">
+  <section class="client-hero" id="new">
+    <div class="client-hero-media">
+      <img src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1400&q=85"
+           alt="Aurora Atelier seasonal collection" loading="eager">
+    </div>
+    <div class="client-hero-copy">
+      <span class="client-kicker">Autumn / Winter · 2026</span>
+      <h1>Made to feel<br><em>like yours.</em></h1>
+      <p>Discover the edit, then see a selected piece on your body before adding it to your bag.</p>
+      <a class="client-button" href="#stylist">Try the fitting room</a>
+    </div>
+  </section>
+
+  <section class="client-intro" id="collection">
+    <span>Personal styling, inside Aurora</span>
+    <h2>Your store experience.<br>A more certain decision.</h2>
+    <p>
+      Choose a piece from the Aurora collection. Our digital fitting room
+      generates a preview and fit confidence without asking you to create
+      a separate TotalLook account.
+    </p>
+  </section>
+
+  <% if @tuxedos.any? %>
+    <section class="tuxedo-lab" id="tuxedo-lab">
+      <div class="tuxedo-lab-head">
+        <div>
+          <span class="client-kicker">Menswear · The Tuxedo Colour Lab</span>
+          <h2>Four palettes.<br>One measurable choice.</h2>
+        </div>
+        <p>
+          This controlled collection gives every seasonal profile a distinct
+          formalwear candidate. The engine compares garment colours in CIE
+          L*a*b* and exposes the distance behind its recommendation.
+        </p>
+      </div>
+      <div class="tuxedo-grid">
+        <% @tuxedos.each do |tuxedo| %>
+          <% palette = GarmentColorMatcher::PALETTE_ANCHORS.find {
+               |_name, anchors| anchors.key?(tuxedo.primary_color_hex.upcase)
+             }&.first %>
+          <article class="tuxedo-card">
+            <figure>
+              <img src="<%= tuxedo.image_url %>" alt="<%= tuxedo.name %>" loading="lazy">
+              <span style="background:<%= tuxedo.primary_color_hex %>"></span>
+            </figure>
+            <div class="tuxedo-card-copy">
+              <small><%= palette %> reference</small>
+              <h3><%= tuxedo.name %></h3>
+              <code><%= tuxedo.primary_color_hex %> · <%= tuxedo.sku %></code>
+            </div>
+          </article>
+        <% end %>
+      </div>
+      <p class="tuxedo-method-note">
+        Matching is a transparent styling heuristic based on seasonal palettes;
+        it is not a medical or biological guarantee. The measured values and
+        score are shown so you can judge the result yourself.
+      </p>
+    </section>
+  <% end %>
+
+  <section id="stylist" class="client-camera-experience"
+           data-controller="storefront-camera"
+           data-storefront-camera-capture-endpoint-value="/skin_captures"
+           data-storefront-camera-invoke-endpoint-value="/api/v1/a2a/invoke"
+           data-storefront-camera-key-value="<%= @playground_key %>"
+           data-storefront-camera-consumer-ref-value="<%= @consumer_ref %>"
+           data-storefront-camera-body-value="https://images.unsplash.com/photo-1692297188668-c609126f8f36?w=900&q=85&fit=crop"
+           data-storefront-camera-collection-value="mens_tuxedos"
+           data-storefront-camera-fallback-value="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=720&q=85&fit=crop&crop=face">
+    <div class="client-camera-head">
+      <div>
+        <span class="client-kicker">Aurora AI stylist · Men's formalwear</span>
+        <h2>Find my tuxedo colour.</h2>
+        <p>
+          Capture a guided selfie for colour analysis. Aurora sends a
+          pseudonymous session to its styling agents and returns the result here.
+        </p>
+      </div>
+      <span class="client-mode">Camera · agents · virtual try-on</span>
+    </div>
+
+    <% if @playground_key.present? && @garments.any? %>
+      <div class="client-camera-grid">
+        <div class="client-camera-card">
+          <div class="client-camera-frame">
+            <video autoplay playsinline muted data-storefront-camera-target="video"></video>
+            <canvas hidden data-storefront-camera-target="canvas"></canvas>
+            <div class="client-camera-guide" aria-hidden="true">
+              <span class="corner tl"></span><span class="corner tr"></span>
+              <span class="corner bl"></span><span class="corner br"></span>
+              <span class="face-oval"></span><span class="scan-line"></span>
+            </div>
+            <div class="client-camera-empty">
+              <span>Camera preview</span>
+              <small>One face · front light · look forward</small>
+            </div>
+          </div>
+
+          <div class="client-camera-actions">
+            <button type="button" class="client-button is-dark"
+                    data-storefront-camera-target="startButton"
+                    data-action="storefront-camera#start">Open camera</button>
+            <button type="button" class="client-button"
+                    data-storefront-camera-target="captureButton"
+                    data-action="storefront-camera#capture" disabled>Capture selfie</button>
+            <button type="button" class="client-text-button"
+                    data-action="storefront-camera#usePreset">Use demo portrait</button>
+          </div>
+
+          <p class="client-camera-notice" data-storefront-camera-target="notice" hidden>
+            Camera access was not available. The preset follows the same
+            tenant-scoped pipeline.
+          </p>
+          <p class="client-camera-status" data-storefront-camera-target="status" aria-live="polite">
+            Open the camera or use the demo portrait to begin.
+          </p>
+
+          <div class="client-captured-preview" data-storefront-camera-target="previewBox" hidden>
+            <img data-storefront-camera-target="preview" alt="Captured Aurora styling selfie">
+            <div>
+              <span>Session capture</span>
+              <strong>Ready for Aurora's complete-look agents.</strong>
+            </div>
+          </div>
+
+          <label class="client-body-url">
+            <span>Full-body photo URL for the virtual try-on</span>
+            <input type="url"
+                   value="https://images.unsplash.com/photo-1692297188668-c609126f8f36?w=900&q=85&fit=crop"
+                   data-storefront-camera-target="bodyInput">
+            <small>
+              The selfie determines colour matching. This separate full-body
+              image determines the virtual try-on. Replace it with your own
+              publicly reachable image to test both.
+            </small>
+          </label>
+
+          <button type="button" class="client-button is-dark client-run-look"
+                  data-storefront-camera-target="runButton"
+                  data-action="storefront-camera#run" disabled>
+            Generate my complete look
+          </button>
+          <p class="client-consent">
+            This demonstration stores the capture under the opaque reference
+            <code><%= @consumer_ref %></code>. No TotalLook customer account is created.
+          </p>
+        </div>
+
+        <div class="client-pipeline-card">
+          <div class="client-pipeline-title">
+            <span class="client-kicker">Live journey</span>
+            <h3>What Aurora is coordinating</h3>
+          </div>
+          <div class="client-pipeline" data-storefront-camera-target="pipeline">
+            <% [
+              ["skin", "01", "Colour profile", "SkinDiagnosticAgent", "Waiting for a session capture."],
+              ["guard", "02", "Inclusive catalog", "InclusivityGuardAgent", "Waiting to apply fit policy."],
+              ["selection", "03", "Garment selection", "GarmentSelectionAgent", "Waiting to compare eligible pieces."],
+              ["vto", "04", "Virtual try-on", "StylingVTOAgent", "Waiting to generate the preview."],
+              ["hitl", "05", "Confidence check", "Aurora stylist", "Waiting to evaluate review policy."]
+            ].each do |key, number, title, agent, waiting| %>
+              <div class="client-pipeline-step"
+                   data-camera-step="<%= key %>"
+                   data-waiting="<%= waiting %>">
+                <span class="step-number"><%= number %></span>
+                <div>
+                  <strong><%= title %></strong>
+                  <small><%= agent %></small>
+                  <p data-camera-detail><%= waiting %></p>
+                </div>
+                <i class="step-state" aria-hidden="true"></i>
+              </div>
+            <% end %>
+          </div>
+
+          <div class="client-camera-result" data-storefront-camera-target="result" hidden>
+            <div class="client-camera-result-image">
+              <img data-storefront-camera-target="resultImage" alt="Aurora complete-look result">
+              <span data-storefront-camera-target="resultStatus"></span>
+            </div>
+            <div class="client-camera-result-copy">
+              <strong data-storefront-camera-target="resultName"></strong>
+              <p data-storefront-camera-target="resultRationale"></p>
+              <div class="client-match-evidence">
+                <div>
+                  <span class="match-swatch" data-storefront-camera-target="matchSwatch"></span>
+                  <strong data-storefront-camera-target="matchScore">—</strong>
+                  <small>Colour score</small>
+                </div>
+                <div>
+                  <strong data-storefront-camera-target="matchPalette">—</strong>
+                  <small data-storefront-camera-target="matchDelta">CIE distance</small>
+                </div>
+                <code data-storefront-camera-target="matchMethod">cie76-seasonal-v1</code>
+              </div>
+              <div class="fit" data-storefront-camera-target="fitBox">
+                <div class="num"><span data-storefront-camera-target="fitNum">—</span></div>
+                <div class="lbl">Fit confidence</div>
+                <div class="bar"><span data-storefront-camera-target="fitBar" style="width:0%"></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    <% else %>
+      <div class="client-empty">
+        This reference store needs its demo catalog. Run <code>bin/rails db:seed</code>.
+      </div>
+    <% end %>
+  </section>
+
+  <section id="quick-fit" class="client-fitting"
+           data-controller="playground"
+           data-playground-endpoint-value="/api/v1/a2a/tryon"
+           data-playground-key-value="<%= @playground_key %>"
+           data-playground-consumer-ref-value="<%= @consumer_ref %>"
+           data-playground-body-value="https://images.unsplash.com/photo-1692297188668-c609126f8f36?w=900&q=85&fit=crop">
+    <div class="client-fitting-head">
+      <div>
+        <span class="client-kicker">Live demo · Perfect Corp AI Clothes Virtual Try-On</span>
+        <h2>See the garment<br>become a new image.</h2>
+        <p>
+          This is independent from colour matching. Supply a full-body photo,
+          choose a tuxedo reference, and <code>cloth-v3</code> generates the output.
+        </p>
+      </div>
+      <span class="client-mode">StylingVTOAgent · cloth-v3 · <%= @youcam_mode %></span>
+    </div>
+
+    <% if @playground_key.present? && @garments.any? %>
+      <div class="vto-proof-flow" aria-label="AI Clothes VTO inputs and output">
+        <span><b>01</b> Your full-body photo</span>
+        <i>+</i>
+        <span><b>02</b> Retailer garment</span>
+        <i>→</i>
+        <span><b>03</b> Generated try-on</span>
+      </div>
+      <div class="client-fitting-grid">
+        <div class="client-picker">
+          <div class="vto-input-comparison">
+            <figure>
+              <span>Person input</span>
+              <img src="https://images.unsplash.com/photo-1692297188668-c609126f8f36?w=900&q=85&fit=crop"
+                   alt="Full-body person input for virtual try-on"
+                   data-playground-target="personPreview">
+              <label class="vto-upload">
+                <input type="file" accept="image/jpeg,image/png,image/heic"
+                       data-playground-target="bodyInput"
+                       data-action="change->playground#chooseBody">
+                <strong>Upload my full-body photo</strong>
+                <small>JPEG or PNG · up to 10 MB</small>
+              </label>
+            </figure>
+            <figure>
+              <span>Garment reference</span>
+              <img src="<%= @garments.first.image_url %>"
+                   alt="Selected retailer garment reference"
+                   data-playground-target="garmentPreview">
+              <figcaption>Choose one controlled tuxedo below.</figcaption>
+            </figure>
+          </div>
+
+          <div class="client-garments">
+            <% @garments.each_with_index do |garment, index| %>
+              <button type="button"
+                      class="client-garment<%= " is-selected" if index.zero? %>"
+                      data-playground-target="garment"
+                      data-sku="<%= garment.sku %>"
+                      data-image="<%= garment.image_url %>"
+                      data-action="click->playground#select">
+                <span class="client-garment-image">
+                  <img src="<%= garment.image_url %>" alt="<%= garment.name %>" loading="lazy">
+                  <i style="background:<%= garment.primary_color_hex || "#888" %>"></i>
+                </span>
+                <strong><%= garment.name || garment.sku %></strong>
+                <small><%= garment.sku %></small>
+              </button>
+            <% end %>
+          </div>
+          <button type="button" class="client-button is-dark"
+                  data-playground-target="button"
+                  data-action="click->playground#run">Generate real AI Clothes try-on</button>
+          <p class="client-consent">
+            By continuing, you consent to this demo processing the supplied image
+            for virtual try-on. Session reference: <code><%= @consumer_ref %></code>.
+          </p>
+        </div>
+
+        <div class="client-result">
+          <div class="client-result-canvas">
+            <div class="play-placeholder" data-playground-target="placeholder">
+              <span>Perfect Corp's generated image appears here</span>
+            </div>
+            <img data-playground-target="image" alt="Virtual try-on result" hidden>
+            <div class="play-spinner" data-playground-target="spinner" hidden><span></span></div>
+          </div>
+          <div class="client-result-meta" data-playground-target="meta" hidden>
+            <div>
+              <div data-playground-target="metaName"></div>
+              <small class="vto-engine-proof" data-playground-target="engine"></small>
+            </div>
+            <div class="fit" data-playground-target="fitBox">
+              <div class="num"><span data-playground-target="fitNum">—</span></div>
+              <div class="lbl">Fit confidence</div>
+              <div class="bar"><span data-playground-target="fitBar" style="width:0%"></span></div>
+            </div>
+          </div>
+          <p class="play-error" data-playground-target="error" hidden></p>
+        </div>
+      </div>
+    <% else %>
+      <div class="client-empty">
+        This reference store needs its demo catalog. Run <code>bin/rails db:seed</code>.
+      </div>
+    <% end %>
+  </section>
+
+  <aside class="powered-boundary">
+    <div>
+      <span>What the shopper sees</span>
+      <strong>Aurora's brand, catalog and fitting-room experience.</strong>
+    </div>
+    <div>
+      <span>What happens backstage</span>
+      <strong>Aurora's agent calls the tenant-isolated TotalLook gateway.</strong>
+    </div>
+    <%= link_to "Step behind the storefront →", root_path %>
+  </aside>
+</div>

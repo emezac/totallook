@@ -3,6 +3,7 @@
 require "net/http"
 require "json"
 require "uri"
+require "ipaddr"
 require_relative "client"
 require_relative "color_theory"
 
@@ -131,9 +132,10 @@ module YouCam
     end
 
     # Face-less virtual try-on for any supported category (clothes, shoes, bag,
-    # hat, scarf, necklace, watch, bracelet). Takes public URLs directly — no
-    # upload needed. Routes to the right Perfect Corp S2S feature via the
-    # category map in YouCam.vto_config.
+    # hat, scarf, necklace, watch, bracelet). Public URLs go directly to the
+    # task API. Local/private URLs and attachments are first copied through
+    # Perfect Corp's File API and represented by file IDs, so a development
+    # catalog does not require a public tunnel.
     def try_on(category:, person_image_url:, garment_image_url:, gender: nil)
       cfg = YouCam.vto_config(category)
 
@@ -178,10 +180,43 @@ module YouCam
     def vto_payload(cfg, person_image_url, garment_image_url, gender)
       return nested_vto_payload(cfg, person_image_url, garment_image_url) if cfg[:shape] == :nested
 
-      payload = { src_file_url: person_image_url, ref_file_url: garment_image_url }
+      payload = {}
+      payload.merge!(flat_vto_reference(cfg[:feature], :src, person_image_url))
+      payload.merge!(flat_vto_reference(cfg[:feature], :ref, garment_image_url))
       payload[:garment_category] = cfg[:garment_category] if cfg[:garment_category]
       payload[:gender] = (gender.presence || ENV.fetch("YOUCAM_VTO_GENDER", "female")) if cfg[:gender]
       payload
+    end
+
+    def flat_vto_reference(feature, prefix, source)
+      if remotely_fetchable_url?(source)
+        { :"#{prefix}_file_url" => source }
+      else
+        { :"#{prefix}_file_id" => upload_from_url(feature, source) }
+      end
+    end
+
+    # Perfect Corp performs URL downloads from its own network. Addresses that
+    # only exist on the retailer's machine/LAN therefore must use the File API.
+    def remotely_fetchable_url?(source)
+      return false unless source.is_a?(String)
+
+      uri = URI.parse(source)
+      return false unless %w[http https].include?(uri.scheme) && uri.host.present?
+
+      host = uri.host.downcase
+      return false if host == "localhost" || host.end_with?(".localhost", ".local")
+
+      begin
+        ip = IPAddr.new(host)
+        !(ip.loopback? || ip.private? || ip.link_local?)
+      rescue IPAddr::InvalidAddressError
+        # A normal DNS name is public from the API's point of view. Whether that
+        # origin is healthy remains Perfect Corp's responsibility to report.
+        true
+      end
+    rescue URI::InvalidURIError
+      false
     end
 
     # The jewellery payload. Both halves are required — the envelope does not
@@ -206,12 +241,13 @@ module YouCam
 
     # ------------------------------------------------------------ file upload
 
-    # Downloads the caller-supplied image and pushes it through the two-step
-    # File API so the AI endpoints can see it.
-    def upload_from_url(feature, image_url)
-      raise YouCam::ApiError, "No image URL provided for #{feature}" if image_url.blank?
+    # Reads either a caller-supplied URL or an Active Storage attachment and
+    # pushes it through the two-step File API. Browser captures should not need
+    # a temporary public URL merely so our own backend can download its bytes.
+    def upload_from_url(feature, image_source)
+      raise YouCam::ApiError, "No image provided for #{feature}" if image_source.blank?
 
-      bytes, content_type = download(image_url)
+      bytes, content_type, file_name = source_bytes(image_source)
 
       # Checked here rather than by the engine: skin-tone-analysis takes jpg
       # only, and finding that out from the API costs a download, a File API
@@ -222,7 +258,6 @@ module YouCam
         )
       end
 
-      file_name = File.basename(URI.parse(image_url).path.presence || "image")
       file_name = "#{file_name}.jpg" unless file_name.include?(".")
 
       registration = post_json(
@@ -239,6 +274,41 @@ module YouCam
       put_binary(upload_request["url"], bytes, upload_request["headers"] || {})
 
       file["file_id"]
+    end
+
+    def source_bytes(source)
+      if source.respond_to?(:blob) && source.blob
+        blob = source.blob
+        bytes = blob.download
+        if bytes.bytesize > MAX_IMAGE_BYTES
+          raise FaceQualityError.new("Source image exceeds #{MAX_IMAGE_BYTES} bytes",
+                                     reason: :image_too_large)
+        end
+        return [bytes, normalise_content_type(blob.content_type), blob.filename.to_s]
+      end
+
+      # Multipart uploads from the dedicated browser VTO demo. They remain
+      # request-scoped: bytes go straight from Rack's tempfile to Perfect
+      # Corp's File API without requiring an intermediate public URL.
+      if source.respond_to?(:tempfile)
+        tempfile = source.tempfile
+        tempfile.rewind
+        bytes = tempfile.read
+        tempfile.rewind
+        if bytes.bytesize > MAX_IMAGE_BYTES
+          raise FaceQualityError.new("Source image exceeds #{MAX_IMAGE_BYTES} bytes",
+                                     reason: :image_too_large)
+        end
+        return [
+          bytes,
+          normalise_content_type(source.content_type),
+          source.original_filename.presence || "body-photo"
+        ]
+      end
+
+      bytes, content_type = download(source)
+      file_name = File.basename(URI.parse(source).path.presence || "image")
+      [bytes, content_type, file_name]
     end
 
     def download(image_url, redirects_left = MAX_REDIRECTS)

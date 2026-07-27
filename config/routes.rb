@@ -5,6 +5,7 @@ Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
 
   get "hub", to: "dashboard#index", as: :hub
+  get "demo/storefront", to: "storefront#index", as: :storefront_demo
   resources :dashboard, only: [:index]
   get "architecture", to: "architecture#index", as: :architecture
   get "traceability", to: "traceability#index", as: :traceability

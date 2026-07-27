@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f1eee8" />
+    <title><%= content_for(:title).presence || "Aurora Atelier" %></title>
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <%= stylesheet_link_tag "application" %>
+    <%= javascript_importmap_tags %>
+  </head>
+  <body class="client-storefront-body">
+    <header class="client-masthead">
+      <%= link_to storefront_demo_path, class: "client-wordmark" do %>
+        Aurora <em>Atelier</em>
+      <% end %>
+      <nav aria-label="Store navigation">
+        <a href="#new">New arrivals</a>
+        <a href="#collection">Collection</a>
+        <a href="#stylist">AI stylist</a>
+        <span>Bag · 0</span>
+      </nav>
+    </header>
+    <main><%= yield %></main>
+    <footer class="client-footer">
+      <span>Aurora Atelier · Client storefront demonstration</span>
+      <%= link_to "Commerce intelligence by TotalLook →", root_path %>
+    </footer>
+  </body>
+</html>

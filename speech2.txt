@@ -1,0 +1,13 @@
+Welcome to the complete web showcase of TotalLook Engine — the multi-tenant fashion AI platform.
+
+We start at the Landing Page, introducing TotalLook's core mission: replacing purchase guesses with biological color certainty.
+
+Moving to Mission Control at slash hub, brands manage their multi-tenant environment in real time. We see live metrics, delivered virtual try-on looks, the Human-in-the-Loop stylist desk for pending reviews, brand vector memories, and the eligible catalog.
+
+Next, the Architecture View at slash architecture presents the complete six-stage agentic pipeline, full-system SVG diagram, A2A API contract specifications, architectural decisions, and data model.
+
+At slash traceability, every single LLM call is auditable in real time. The execution ledger tracks token usage, USD cost, duration, pgvector memories, pending HITL tasks with quick approve and reject actions, and delivered looks.
+
+Finally, we explore the standalone Google ADK Web Demo, featuring AI Stylist Chat powered by Qwen, multi-tenant A2A Agent Explorer, direct Try-On Playground, self-service Store Onboarding, and real-time Camera Selfie capture with automated fallback tracing.
+
+TotalLook Engine: Size is a measurement. Colour is a certainty.

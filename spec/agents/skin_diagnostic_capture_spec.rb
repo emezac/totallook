@@ -48,6 +48,24 @@ RSpec.describe "Skin diagnosis capture quality" do
 
       run(capture)
     end
+
+    it "analyses bytes uploaded by a browser camera without a public URL" do
+      capture = SkinCapture.new(
+        account: account, consumer: consumer, source: "upload",
+        status: "unverified", attestation: { "passed" => false }
+      )
+      capture.image.attach(
+        io: StringIO.new("camera jpeg bytes"),
+        filename: "selfie.jpg",
+        content_type: "image/jpeg"
+      )
+      capture.save!
+
+      profile = run(capture)
+
+      expect(profile).to be_persisted
+      expect(capture.reload.status).to eq("analysed")
+    end
   end
 
   describe "when the engine rejects the face" do

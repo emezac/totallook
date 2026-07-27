@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#101011" />
-    <title><%= content_for(:title).presence || "TotalLook Engine — Fashion & Skin Intelligence" %></title>
+    <title><%= content_for(:title).presence || "TotalLook — Agentic commerce infrastructure" %></title>
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
 
@@ -25,8 +25,9 @@
         <% end %>
 
         <nav>
-          <%= link_to "Storefront", root_path, class: "nav-link",
+          <%= link_to "Platform", root_path, class: "nav-link",
                       "aria-current": ("page" if request.path == root_path) %>
+          <%= link_to "Client Demo", storefront_demo_path, class: "nav-link" %>
           <%= link_to "The Hub", hub_path, class: "nav-link",
                       "aria-current": ("page" if request.path == hub_path) %>
           <%= link_to "Architecture", architecture_path, class: "nav-link",
@@ -48,8 +49,8 @@
     <main><%= yield %></main>
 
     <footer>
-      <span>TotalLook Engine - Colour analysis, virtual try-on and agentic reasoning</span>
-      <span>YouCam S2S · A2A Protocol · Rails 8 · pgvector</span>
+      <span>TotalLook — The agent gateway behind retailer-owned experiences</span>
+      <span>Multi-tenant · A2A Protocol · Human-in-the-loop · Traceable</span>
     </footer>
   </body>
 </html>

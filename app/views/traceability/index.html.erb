@@ -234,6 +234,16 @@
         <% if sug.payload.any? %>
           <div class="tl-detail"><%= sug.payload.map { |k, v| "#{k}: #{v}" }.join("   ·   ") %></div>
         <% end %>
+        <% if sug.status == "pending" %>
+          <div class="btn-row" style="margin-top: 0.85rem; display: flex; gap: 0.5rem;">
+            <%= button_to approve_stylist_review_path(sug.id), method: :post, class: "btn btn-success" do %>
+              ✓ Approve look
+            <% end %>
+            <%= button_to reject_stylist_review_path(sug.id), method: :post, class: "btn btn-danger" do %>
+              ✗ Reject
+            <% end %>
+          </div>
+        <% end %>
       </div>
     <% end %>
   <% end %>

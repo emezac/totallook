@@ -17,7 +17,7 @@ class TotalLookFlow < Agentkit::Flow
   #    abort a styling request, because virtual try-on does not need a face.
   step :diagnose_skin, on_error: :continue do |ctx|
     capture = ctx.input[:skin_capture]
-    selfie  = ctx.input[:selfie_url] || capture&.image_url
+    selfie  = ctx.input[:selfie_url] || capture&.analysable
     next nil if selfie.blank?
 
     SkinDiagnosticAgent.new(context: ctx.context)

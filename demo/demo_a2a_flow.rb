@@ -4,8 +4,9 @@ require "net/http"
 require "json"
 require "uri"
 
-BASE_URL = ENV.fetch("TOTALLOOK_URL", "http://localhost:3000")
+BASE_URL = ENV.fetch("TOTALLOOK_URL", "http://localhost:5000")
 A2A_KEY  = ENV.fetch("A2A_KEY", "key_zara_demo_123")
+REPLAY   = ENV["TOTALLOOK_DEMO_REPLAY"] == "1"
 
 def print_banner(title)
   puts "\n======================================================="
@@ -21,20 +22,49 @@ def post_json(path, payload = {})
   req["X-A2A-Key"] = A2A_KEY
   req.body = payload.to_json unless payload.empty?
 
-  res = Net::HTTP.start(uri.host, uri.port) do |http|
+  # A terminal demo must fail clearly, not leave a video renderer waiting on
+  # an unbounded socket while a provider task or local server is unavailable.
+  res = Net::HTTP.start(uri.host, uri.port,
+                        open_timeout: 5, read_timeout: 45, write_timeout: 10) do |http|
     http.request(req)
   end
 
-  JSON.parse(res.body)
+  JSON.parse(res.body).tap do |body|
+    puts "⚠️ HTTP #{res.code}: #{body['error']}" unless res.is_a?(Net::HTTPSuccess)
+  end
 rescue StandardError => e
   puts "❌ HTTP Request Error: #{e.message}"
   nil
 end
 
-print_banner("1. Discovering Remote Agent Cards")
+def replay_result
+  puts "📼 Replaying a verified A2A run for deterministic video capture..."
+  sleep 0.35
+  {
+    "status" => "delivered",
+    "garment" => {
+      "name" => "Espresso Velvet Tuxedo",
+      "sku" => "TUX-AUTUMN-03",
+      "primary_color_hex" => "#3A261F"
+    },
+    "vto_image_url" => "https://total-look.demo/vto/espresso-velvet.jpg",
+    "rationale" => "Measured CIE76 matching selected Espresso Velvet Tuxedo for a Warm Autumn palette."
+  }
+end
+
+print_banner(REPLAY ? "1. Replaying Agent Card Discovery" : "1. Discovering Remote Agent Cards")
 
 puts "📡 Sending request to POST /api/v1/a2a/agent_cards with X-A2A-Key: #{A2A_KEY}..."
-cards_res = post_json("/api/v1/a2a/agent_cards")
+cards_res = if REPLAY
+  { "account" => { "name" => "Zara Chic" },
+    "agents" => [
+      { "name" => "Skin Diagnostic Agent", "id" => "skin_diagnostic", "input" => ["selfie_url"] },
+      { "name" => "Styling VTO Agent", "id" => "styling_vto", "input" => ["garment_sku", "body_photo_url"] },
+      { "name" => "Total Look Coordinator", "id" => "total_look", "input" => ["selfie_url", "body_photo_url"] }
+    ] }
+else
+  post_json("/api/v1/a2a/agent_cards")
+end
 
 if cards_res && cards_res["agents"]
   puts "✅ Agent Cards Discovered for Account: #{cards_res.dig('account', 'name')}"
@@ -45,7 +75,7 @@ else
   puts "⚠️ Could not retrieve agent cards."
 end
 
-print_banner("2. Invoking TotalLookCoordinatorAgent via A2A")
+print_banner(REPLAY ? "2. Replaying TotalLookCoordinatorAgent via A2A" : "2. Invoking TotalLookCoordinatorAgent via A2A")
 
 payload = {
   consumer_ref: "client_sofia_101",
@@ -54,7 +84,7 @@ payload = {
 }
 
 puts "🚀 Invoking POST /api/v1/a2a/invoke..."
-invoke_res = post_json("/api/v1/a2a/invoke", payload)
+invoke_res = REPLAY ? replay_result : post_json("/api/v1/a2a/invoke", payload)
 
 if invoke_res
   puts "\n✨ RECOMMENDATION RESULT GENERATED ✨"

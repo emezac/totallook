@@ -44,25 +44,61 @@ RSpec.describe "Mission Control Dashboard", type: :request do
   end
 end
 
-# The landing page publishes an a2a_key on purpose, to power the public
-# playground. Its fallback did not: `find_by(slug: "zara-chic") || Account.first`
-# meant that with no demo tenant seeded, a real store's credential — the one
-# partners authenticate with — was rendered on a public page.
-RSpec.describe "Landing playground credential", type: :request do
+RSpec.describe "B2B2C product surfaces", type: :request do
+  it "positions TotalLook as retailer infrastructure, not a consumer destination" do
+    get root_path
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("Your customer stays in your store")
+    expect(response.body).to include("TotalLook is not another")
+    expect(response.body).to include("Enter a client storefront")
+  end
+
   it "publishes the designated demo tenant's key" do
-    demo = Account.create!(name: "Demo", slug: LandingController::DEMO_SLUG,
+    demo = Account.create!(name: "Demo", slug: StorefrontController::DEMO_SLUG,
                            a2a_key: "key_demo_public")
 
-    get root_path
+    get storefront_demo_path
     expect(response.body).to include(demo.a2a_key)
+    expect(response.body).to include("Aurora Atelier")
+    expect(response.body).to include("demo_session_")
+  end
+
+  it "renders the controlled menswear colour lab inside the retailer storefront" do
+    demo = Account.create!(name: "Demo", slug: StorefrontController::DEMO_SLUG,
+                           a2a_key: "key_demo_tuxedos")
+    %w[TUX-WINTER-01 TUX-SPRING-02 TUX-AUTUMN-03 TUX-SUMMER-04].each do |sku|
+      demo.garments.create!(
+        sku: sku, name: sku, category: "mens_tuxedo",
+        primary_color_hex: "#111214", image_url: "/tuxedos/#{sku.downcase}.png"
+      )
+    end
+
+    get storefront_demo_path
+
+    expect(response.body).to include("The Tuxedo Colour Lab")
+    expect(response.body).to include("Four palettes")
+    expect(response.body).to include("cie76-seasonal-v1")
+    expect(response.body).to include("mens_tuxedos")
+    expect(response.body).to include("AI Clothes Virtual Try-On")
+    expect(response.body).to include("Generate real AI Clothes try-on")
   end
 
   it "publishes nothing when the demo tenant is not seeded" do
     real = Account.create!(name: "Real Store", slug: "real-store", a2a_key: "key_real_secret")
 
-    get root_path
+    get storefront_demo_path
 
     expect(response).to have_http_status(:ok)
     expect(response.body).not_to include(real.a2a_key)
+  end
+
+  it "never renders an A2A credential on the platform landing page" do
+    demo = Account.create!(name: "Demo", slug: StorefrontController::DEMO_SLUG,
+                           a2a_key: "key_demo_public")
+
+    get root_path
+
+    expect(response.body).not_to include(demo.a2a_key)
   end
 end

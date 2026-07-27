@@ -50,8 +50,15 @@ module Api
           agents: [
             { id: "skin_diagnostic", name: "Skin Diagnostic Agent", input: ["selfie_url"], requires_face: true },
             { id: "styling_vto",     name: "Styling VTO Agent",     input: ["garment_sku|garment_image_url", "body_photo_url", "category (optional)"], requires_face: false },
-            { id: "total_look",      name: "Total Look Coordinator", input: ["body_photo_url", "selfie_url (optional)"], requires_face: false }
+            { id: "total_look",      name: "Total Look Coordinator", input: ["body_photo_url", "selfie_url (optional)", "collection (optional)"], requires_face: false }
           ],
+          collections: current_account.garments.group(:category).count.map do |category, count|
+            {
+              id: category == "mens_tuxedo" ? "mens_tuxedos" : category,
+              category: category,
+              garments: count
+            }
+          end,
           vto_categories: YouCam.supported_categories,
           quota: QuotaGuard.usage(current_account),
           endpoints: a2a_endpoints
@@ -95,19 +102,26 @@ module Api
 
       # POST /api/v1/a2a/tryon
       # Face-less virtual try-on: the store's main entry point. Needs only a
-      # garment (by SKU or by public image URL) and a body photo.
+      # garment (by SKU or by public image URL) and a body photo. Browser demos
+      # may upload the body photo directly; partner APIs can keep using a URL.
       def tryon
-        return render json: { error: "body_photo_url is required" }, status: :unprocessable_entity if params[:body_photo_url].blank?
+        body_photo = params[:body_photo].presence || params[:body_photo_url]
+        if body_photo.blank?
+          return render json: { error: "body_photo or body_photo_url is required" },
+                        status: :unprocessable_entity
+        end
 
         garment = resolve_garment_for_tryon
         return render json: { error: "provide garment_sku (from your catalog) or garment_image_url" }, status: :unprocessable_entity if garment.nil?
 
         consumer = find_or_create_consumer
         vto = StylingVTOAgent.new(user: a2a_agent_user, account: current_account)
-                             .call(consumer, garment, body_photo_url: params[:body_photo_url], category: params[:category])
+                             .call(consumer, garment, body_photo_url: body_photo, category: params[:category])
 
         render json: {
           status:         "delivered",
+          provider:       ENV.fetch("YOUCAM_MODE", "fake") == "real" ? "Perfect Corp" : "Perfect Corp simulator",
+          feature:        YouCam.vto_config(params[:category].presence || garment.category)[:feature],
           garment:        garment.as_json(only: %i[sku name category primary_color_hex image_url]),
           vto_category:   vto.raw_youcam_response["category"],
           vto_image_url:  durable_vto_url(vto),
@@ -120,8 +134,12 @@ module Api
       # POST /api/v1/a2a/invoke
       # Full Total Look pipeline. selfie_url is optional — without it (or if the
       # selfie fails facial analysis) the recommendation degrades to fashion-only.
+      # Retailer camera clients may send a previously uploaded skin_capture_id;
+      # it is always resolved inside the authenticated tenant.
       def invoke
         consumer = find_or_create_consumer
+        capture = resolve_skin_capture(consumer)
+        return if performed?
 
         recommendation = TotalLookCoordinatorAgent.new(
           user: a2a_agent_user,
@@ -129,15 +147,22 @@ module Api
         ).call(
           consumer:       consumer,
           selfie_url:     params[:selfie_url],
-          body_photo_url: params[:body_photo_url]
+          body_photo_url: params[:body_photo_url],
+          skin_capture:   capture,
+          garment_pool:   resolve_garment_pool
         )
 
+        color_match = GarmentColorMatcher.new(recommendation.skin_profile)
+                                         .evidence_for(recommendation.garment)
         render json: {
           status:        recommendation.status,
           garment:       recommendation.garment.as_json(only: %i[sku name primary_color_hex image_url]),
           vto_image_url: durable_vto_url(recommendation.vto_result),
+          fit_confidence: recommendation.vto_result&.fit_confidence,
           rationale:     recommendation.rationale,
-          skin_analyzed: recommendation.skin_profile.present?
+          skin_analyzed: recommendation.skin_profile.present?,
+          color_match: color_match,
+          recommendation_id: recommendation.id
         }
       rescue TotalLookCoordinatorAgent::NoEligibleGarmentsError => e
         render json: { error: e.message }, status: :unprocessable_entity
@@ -212,6 +237,37 @@ module Api
       def find_or_create_consumer
         ref = params[:consumer_ref].presence || "anon_#{SecureRandom.hex(4)}"
         current_account.consumers.find_or_create_by!(external_ref: ref)
+      end
+
+      def resolve_skin_capture(consumer)
+        return nil if params[:skin_capture_id].blank?
+
+        capture = current_account.skin_captures.find_by(id: params[:skin_capture_id])
+        unless capture
+          render json: { error: "skin_capture_id does not belong to this tenant" },
+                 status: :unprocessable_entity
+          return nil
+        end
+
+        if capture.consumer_id.present? && capture.consumer_id != consumer.id
+          render json: { error: "skin_capture_id does not belong to this shopper session" },
+                 status: :unprocessable_entity
+          return nil
+        end
+
+        capture
+      end
+
+      def resolve_garment_pool
+        case params[:collection].to_s
+        when "mens_tuxedos"
+          # Flow inputs cross a JSON persistence boundary. Materialise the
+          # relation so Agentkit serialises each garment as a record reference
+          # instead of treating ActiveRecord::Relation as a Hash-like object.
+          current_account.garments.where(category: "mens_tuxedo").to_a
+        else
+          current_account.garments.to_a
+        end
       end
 
       # A bot user that owns memories/logs created by A2A calls for this tenant.

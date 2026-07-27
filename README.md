@@ -1,16 +1,28 @@
 # TotalLook Engine
 
-> **AI fashion recommendation engine** — combines facial colour analysis, semantic reasoning and virtual try-on in a single B2B flow.
+> **B2B2C agentic-commerce control plane** — lets retailers publish, discover and consume fashion agents while keeping the shopper inside their own storefront.
 
 ---
 
 ## What this application does
 
-**TotalLook Engine** is a multi-tenant SaaS platform for fashion brands. It receives two photographs of a consumer (a selfie and a full-body shot), analyses their colour profile with AI, selects the garment from the brand's catalog that biologically flatters them most, and generates a hyper-realistic virtual try-on image. The whole result is packaged into a JSON response that any external system can consume over the **A2A (Agent-to-Agent)** protocol.
+**TotalLook Engine** is a multi-tenant B2B2C platform for fashion retailers, marketplaces and commerce agents. The shopper does not come to TotalLook: they remain in the retailer's web, mobile, point-of-sale or conversational experience. That client invokes TotalLook as a tenant-aware gateway, passing an opaque customer reference plus the inputs required by the chosen capability.
+
+Behind the gateway, TotalLook coordinates specialist agents for colour analysis, inclusive fit, garment selection and virtual try-on. The result returns as structured data for the retailer to render under its own brand. A retailer or partner can also package proprietary expertise as an agent, publish its contract, and allow other authorised stores or applications to consume it.
+
+The included reference storefront at **`/demo/storefront`** makes that boundary visible: the customer sees a fictional retailer, while operators use `/hub`, `/architecture` and `/traceability` backstage. Its complete-look journey includes a retailer-owned webcam, a preset fallback for demos, tenant-scoped capture storage and a real A2A pipeline invocation. A controlled four-piece tuxedo collection makes colour matching testable across Spring, Autumn, Summer and Winter palettes. A separate **AI Clothes VTO lab** shows the actual `person photo + garment reference → generated image` operation, accepts a local full-body upload and identifies the live `cloth-v3` engine in the result.
 
 ### Value proposition
 
-Most online purchase decisions are a guess. TotalLook replaces the guess with a reason: it does not just show how a garment looks on the user (VTO), it explains biologically *why* that specific colour flatters them — which is what removes purchase friction and, with it, returns.
+Most online purchase decisions are a guess, and most retailers cannot justify building every AI capability themselves. TotalLook provides a reusable network and control plane: stores keep the customer relationship while composing explainable, inclusive commerce agents behind their own interface.
+
+### Product boundary and privacy
+
+- The retailer owns the storefront, consent flow and customer relationship.
+- TotalLook does not require an end-customer login.
+- Clients may send an opaque, pseudonymous `consumer_ref`; pseudonymous does not mean untraceable or automatically anonymous.
+- Tenant policies, quotas, catalog access, human review and traceability are enforced at the gateway.
+- Retention and deletion must be configured consistently with the retailer's privacy policy.
 
 ---
 
@@ -33,9 +45,9 @@ External retailer / agent
 │  2. InclusivityGuardAgent (deterministic)    │
 │     └─ Filters by measurements + adaptive    │
 │                                              │
-│  3. LLM via agentkit-rails (chat)            │
+│  3. Deterministic colour rank + LLM tie-break│
+│     └─ CIE76 L*a*b* palette distance         │
 │     └─ recall! of semantic memories          │
-│     └─ Selects the optimal SKU               │
 │                                              │
 │  4. StylingVTOAgent                          │
 │     └─ YouCam: apparel_vto                   │
@@ -104,6 +116,19 @@ sRGB → linear RGB → CIE XYZ (D65) → CIE L*a*b*
 
 Undertone and depth together select one of four seasonal palettes, which is what the garment-matching prompt and the whole UI consume. This is the step that turns an API response into a recommendation.
 
+### Auditable garment-colour matching
+
+`GarmentColorMatcher` converts each eligible garment colour to CIE L\*a\*b\* and measures its CIE76 distance from documented anchors for the detected seasonal palette. A score from 0–100, the nearest reference colour and ΔE are returned in `color_match`. The LLM may break a close style tie, but it cannot select an item more than five points below the best measured candidate.
+
+| Seasonal palette | Controlled garment | Hex |
+|---|---|---|
+| Cool Winter | Obsidian Peak-Lapel Tuxedo | `#111214` |
+| Light Spring | Warm Ivory Dinner Jacket | `#E8DDC7` |
+| Warm Autumn | Espresso Velvet Tuxedo | `#3A261F` |
+| Soft Summer | Slate Blue Dinner Suit | `#596675` |
+
+Seasonal colour analysis is a transparent styling heuristic, not a medical diagnosis or a guarantee about attractiveness. The exposed measurements let a retailer and shopper evaluate the recommendation instead of accepting an unexplained label.
+
 ### Asynchronous handling
 Every feature is asynchronous. Two of them also require the file to exist on Perfect Corp's storage first:
 
@@ -133,7 +158,7 @@ The LLM is used at **exactly 2 points** in the flow:
 | `select_garment` | Picks the optimal SKU by combining colour analysis, semantic memories and the catalog | `:default` |
 | `build_rationale` | Explains in two sentences why that garment flatters the consumer | `:fast` |
 
-Both calls have a **deterministic fallback**: if the LLM fails, `select_garment` uses `candidates.first` and `build_rationale` composes a template using the real undertone and hex. The client always receives a look.
+Both calls have a **deterministic fallback**: if the LLM fails, `select_garment` uses the highest CIE colour score and `build_rationale` composes a template using the real undertone and hex. The client always receives a look.
 
 ### Semantic memory (`StyleDreamingJob`)
 A recurring job that reads the last 7 days of observations across all consumers and detects per-brand style patterns via the LLM. The result is stored in vector memory as a `pattern` with `confidence: 0.90`, and `TotalLookCoordinatorAgent` recalls it via `recall!` on every new recommendation.
@@ -160,7 +185,10 @@ Returns the catalog of agents available to the account.
   "agents": [
     { "id": "skin_diagnostic", "name": "Skin Diagnostic Agent", "input": ["selfie_url"] },
     { "id": "styling_vto",     "name": "Styling VTO Agent",     "input": ["garment_sku", "body_photo_url"] },
-    { "id": "total_look",      "name": "Total Look Coordinator","input": ["selfie_url", "body_photo_url"] }
+    { "id": "total_look",      "name": "Total Look Coordinator","input": ["selfie_url", "body_photo_url", "collection (optional)"] }
+  ],
+  "collections": [
+    { "id": "mens_tuxedos", "category": "mens_tuxedo", "garments": 4 }
   ]
 }
 ```
@@ -173,7 +201,8 @@ Runs the full recommendation flow.
 {
   "consumer_ref": "client_sofia_101",
   "selfie_url": "https://cdn.retailer.com/sofia_selfie.jpg",
-  "body_photo_url": "https://cdn.retailer.com/sofia_body.jpg"
+  "body_photo_url": "https://cdn.retailer.com/sofia_body.jpg",
+  "collection": "mens_tuxedos"
 }
 ```
 
@@ -189,7 +218,15 @@ Runs the full recommendation flow.
     "price": null
   },
   "vto_image_url": "https://yce-cdn.perfectcorp.com/vto/result.jpg",
-  "rationale": "The coral dress brings out the warm undertone in your skin and complements your Warm Autumn palette naturally and harmoniously."
+  "rationale": "The measured colour is the strongest match in the retailer's controlled collection.",
+  "color_match": {
+    "score": 100.0,
+    "palette": "Warm Autumn",
+    "garment_hex": "#3A261F",
+    "reference_hex": "#3A261F",
+    "delta_e": 0.0,
+    "method": "cie76-seasonal-v1"
+  }
 }
 ```
 
@@ -306,6 +343,21 @@ bin/rails db:seed
 bin/dev
 # Starts: Rails (Puma) + Sidekiq + Solid Queue + CSS watcher
 ```
+
+For a real Perfect Corp virtual try-on, the garment URLs must be reachable by
+Perfect Corp. When running behind a public tunnel or deployed host, reseed with:
+
+```bash
+TOTALLOOK_PUBLIC_URL=https://your-public-host.example bin/rails db:seed
+```
+
+On localhost, use `YOUCAM_MODE=fake` to test the whole UX without remote image
+fetches or credits. The webcam selfie and the full-body VTO photo are separate:
+the former drives colour analysis; the latter drives the rendered try-on.
+
+In real mode, the VTO lab accepts a multipart body-photo upload. TotalLook sends
+local/private person and garment images through Perfect Corp's File API and
+uses their file IDs with `cloth-v3`; neither image needs a public tunnel.
 
 ---
 

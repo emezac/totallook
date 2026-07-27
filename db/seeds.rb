@@ -72,6 +72,49 @@ upsert!(Garment, { account: zara, sku: "ZARA-BAG-05" },
         adaptive_friendly: true,
         image_url: "https://images.unsplash.com/photo-1591561954557-26941169b49e?w=800")
 
+# 3b. Men's formalwear colour lab. Each tuxedo is anchored to one of the four
+# seasonal palettes so a real face capture produces an observable, repeatable
+# choice rather than four nearly identical black suits.
+public_base = ENV.fetch("TOTALLOOK_PUBLIC_URL", "http://localhost:5000").delete_suffix("/")
+tuxedo_sizes = {
+  "38" => { "bust_min" => 88, "bust_max" => 96 },
+  "40" => { "bust_min" => 96, "bust_max" => 104 },
+  "42" => { "bust_min" => 104, "bust_max" => 112 },
+  "44" => { "bust_min" => 112, "bust_max" => 120 }
+}
+
+upsert!(Garment, { account: zara, sku: "TUX-WINTER-01" },
+        name: "Obsidian Peak-Lapel Tuxedo",
+        category: "mens_tuxedo",
+        primary_color_hex: "#111214",
+        adaptive_friendly: true,
+        image_url: "#{public_base}/tuxedos/obsidian-black.png",
+        size_chart: tuxedo_sizes)
+
+upsert!(Garment, { account: zara, sku: "TUX-SPRING-02" },
+        name: "Warm Ivory Dinner Jacket",
+        category: "mens_tuxedo",
+        primary_color_hex: "#E8DDC7",
+        adaptive_friendly: true,
+        image_url: "#{public_base}/tuxedos/warm-ivory.png",
+        size_chart: tuxedo_sizes)
+
+upsert!(Garment, { account: zara, sku: "TUX-AUTUMN-03" },
+        name: "Espresso Velvet Tuxedo",
+        category: "mens_tuxedo",
+        primary_color_hex: "#3A261F",
+        adaptive_friendly: true,
+        image_url: "#{public_base}/tuxedos/espresso-velvet.png",
+        size_chart: tuxedo_sizes)
+
+upsert!(Garment, { account: zara, sku: "TUX-SUMMER-04" },
+        name: "Slate Blue Dinner Suit",
+        category: "mens_tuxedo",
+        primary_color_hex: "#596675",
+        adaptive_friendly: true,
+        image_url: "#{public_base}/tuxedos/slate-blue.png",
+        size_chart: tuxedo_sizes)
+
 # 4. Garments for Velvet & Co
 upsert!(Garment, { account: velvet, sku: "VLT-COAT-01" },
         name: "Midnight Blue Wool Coat",

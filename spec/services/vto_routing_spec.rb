@@ -36,6 +36,49 @@ RSpec.describe "Virtual try-on routing" do
     it "does not send a gender cloth-v3 has no field for" do
       expect(payload_for("cloth")).not_to include(:gender)
     end
+
+    it "uploads a localhost garment and sends its Perfect Corp file id" do
+      client = YouCam::RealClient.allocate
+      allow(client).to receive(:upload_from_url)
+        .with("cloth-v3", "http://localhost:5000/tuxedos/espresso-velvet.png")
+        .and_return("perfect-garment-file-id")
+
+      payload = client.send(
+        :vto_payload,
+        YouCam.vto_config("cloth"),
+        "https://cdn.store.example/customer.jpg",
+        "http://localhost:5000/tuxedos/espresso-velvet.png",
+        nil
+      )
+
+      expect(payload).to include(
+        src_file_url: "https://cdn.store.example/customer.jpg",
+        ref_file_id: "perfect-garment-file-id"
+      )
+      expect(payload).not_to include(:ref_file_url)
+    end
+
+    it "treats loopback and private network addresses as upload-only" do
+      client = YouCam::RealClient.allocate
+
+      expect(client.send(:remotely_fetchable_url?, "http://127.0.0.1/a.png")).to be(false)
+      expect(client.send(:remotely_fetchable_url?, "http://192.168.1.20/a.png")).to be(false)
+      expect(client.send(:remotely_fetchable_url?, "https://cdn.store.example/a.png")).to be(true)
+    end
+
+    it "reads a multipart browser upload for the Perfect Corp File API" do
+      upload = Rack::Test::UploadedFile.new(
+        Rails.root.join("public/tuxedos/obsidian-black.png"),
+        "image/png"
+      )
+      client = YouCam::RealClient.allocate
+
+      bytes, content_type, file_name = client.send(:source_bytes, upload)
+
+      expect(bytes).to start_with("\x89PNG".b)
+      expect(content_type).to eq("image/png")
+      expect(file_name).to eq("obsidian-black.png")
+    end
   end
 
   describe "accessories — the endpoints that require gender" do
