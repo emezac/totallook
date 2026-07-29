@@ -1,0 +1,75 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "json"
+require "net/http"
+require "uri"
+
+base_url = ENV.fetch("TOTALLOOK_URL", "http://localhost:5001").delete_suffix("/")
+a2a_key = ENV.fetch("A2A_KEY", "key_aurora_demo_123")
+root = File.expand_path("..", __dir__)
+
+checks = []
+failures = []
+
+check = lambda do |label, condition, hint|
+  if condition
+    checks << "✓ #{label}"
+  else
+    failures << "✗ #{label}\n  #{hint}"
+  end
+end
+
+face_asset = File.join(root, "public/demo-assets/aurora-demo-face.jpg")
+body_asset = File.join(root, "public/demo-assets/aurora-demo-body.png")
+check.call("project-owned JPEG face asset exists", File.size?(face_asset),
+           "Generate or restore public/demo-assets/aurora-demo-face.jpg.")
+face_signature = File.binread(face_asset, 2) if File.file?(face_asset)
+check.call("face preset is a real JPEG accepted by Facial Color Tones",
+           face_signature == "\xFF\xD8".b,
+           "The face preset must contain JPEG bytes, not a renamed PNG.")
+check.call("project-owned body asset exists", File.size?(body_asset),
+           "Generate or restore public/demo-assets/aurora-demo-body.png.")
+
+begin
+  uri = URI("#{base_url}/api/v1/a2a/agent_cards")
+  request = Net::HTTP::Post.new(uri)
+  request["X-A2A-Key"] = a2a_key
+  response = Net::HTTP.start(
+    uri.host, uri.port,
+    use_ssl: uri.scheme == "https",
+    open_timeout: 3,
+    read_timeout: 8
+  ) { |http| http.request(request) }
+
+  check.call("A2A gateway is reachable", response.is_a?(Net::HTTPSuccess),
+             "Expected JSON from Rails at #{base_url}, got HTTP #{response.code} from #{response['server'] || 'unknown server'}.")
+  payload = response.is_a?(Net::HTTPSuccess) ? JSON.parse(response.body) : {}
+  check.call("fictional Aurora tenant is active",
+             payload.dig("account", "name") == "Aurora Atelier",
+             "Run bin/rails db:seed and use the Aurora demo key.")
+  check.call("YouCam integration is explicitly live",
+             payload.dig("integration", "mode") == "live" &&
+               payload.dig("integration", "configured") == true &&
+               payload.dig("integration", "simulated") == false,
+             "Set YOUCAM_MODE=real plus YOUCAM_API, then restart Rails before recording.")
+  check.call("required YouCam features are disclosed",
+             %w[facial-color-tones skin-analysis cloth-v3].all? {
+               |feature| Array(payload.dig("integration", "features")).include?(feature)
+             },
+             "Agent-card integration evidence is incomplete.")
+rescue StandardError => e
+  failures << "✗ Could not inspect the A2A gateway\n  #{e.class}: #{e.message}"
+end
+
+puts "TotalLook hackathon readiness"
+puts (checks + failures).join("\n")
+puts
+
+if failures.empty?
+  puts "READY: safe to begin the live demo recording."
+  exit 0
+end
+
+puts "NOT READY: resolve the failures above before recording."
+exit 1

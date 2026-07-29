@@ -202,7 +202,7 @@
         <div class="fit <%= "is-low" if vto&.fit_confidence && vto.fit_confidence < 0.8 %>">
           <% if vto&.fit_confidence %>
             <div class="num"><%= (vto.fit_confidence * 100).round %></div>
-            <div class="lbl">Fit confidence</div>
+            <div class="lbl">Workflow confidence</div>
             <div class="bar"><span style="width: <%= (vto.fit_confidence * 100).round %>%;"></span></div>
           <% end %>
         </div>

@@ -10,7 +10,7 @@ require "delegate"
 # onboarding, catalogue registration, multi-category face-less try-on, the full
 # Total Look pipeline, and per-store quota.
 #
-#   client = TotalLook::Client.new(base_url: "http://localhost:5000")
+#   client = TotalLook::Client.new(base_url: "http://localhost:5001")
 #   client.register(name: "Aurora Atelier")   # sets client.a2a_key
 #   client.register_garment(sku: "AUR-DRS-01", category: "dress", image_url: "…")
 #   client.tryon(garment_sku: "AUR-DRS-01", body_photo_url: "…")
@@ -43,7 +43,7 @@ module TotalLook
     attr_accessor :a2a_key
     attr_reader :base_url
 
-    def initialize(base_url: ENV["TOTALLOOK_URL"] || "http://localhost:5000", a2a_key: ENV["A2A_KEY"])
+    def initialize(base_url: ENV["TOTALLOOK_URL"] || "http://localhost:5001", a2a_key: ENV["A2A_KEY"])
       @base_url = base_url.chomp("/")
       @a2a_key = a2a_key
     end
@@ -76,10 +76,11 @@ module TotalLook
 
     # POST /api/v1/a2a/tryon — face-less virtual try-on (by SKU or image URL).
     def tryon(body_photo_url:, garment_sku: nil, garment_image_url: nil,
-              category: nil, consumer_ref: nil)
+              category: nil, consumer_ref: nil, gender: nil)
       post("/api/v1/a2a/tryon", {
         body_photo_url: body_photo_url, garment_sku: garment_sku,
-        garment_image_url: garment_image_url, category: category, consumer_ref: consumer_ref
+        garment_image_url: garment_image_url, category: category,
+        consumer_ref: consumer_ref, gender: gender
       }.compact)
     end
 

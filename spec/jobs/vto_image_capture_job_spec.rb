@@ -7,7 +7,7 @@ require "rails_helper"
 # because displayable_image falls back to the engine's url for exactly the
 # window this job has to run in.
 RSpec.describe VTOImageCaptureJob do
-  let(:account)  { Account.create!(name: "Zara", slug: "z-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}") }
+  let(:account)  { Account.create!(name: "Aurora", slug: "z-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}") }
   let(:consumer) { Consumer.create!(account: account, external_ref: "c#{SecureRandom.hex(3)}") }
   let(:garment)  { Garment.create!(account: account, sku: "S1", name: "Coat", category: "top", image_url: "https://e.com/g.jpg") }
 
@@ -55,7 +55,7 @@ RSpec.describe VTOImageCaptureJob do
 end
 
 RSpec.describe StylingVTOAgent, "image capture" do
-  let(:account)  { Account.create!(name: "Zara", slug: "z-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}") }
+  let(:account)  { Account.create!(name: "Aurora", slug: "z-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}") }
   let(:consumer) { Consumer.create!(account: account, external_ref: "c#{SecureRandom.hex(3)}") }
   let(:garment)  { Garment.create!(account: account, sku: "S1", name: "Coat", category: "top", image_url: "https://e.com/g.jpg") }
 

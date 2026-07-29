@@ -10,7 +10,7 @@
 
 Behind the gateway, TotalLook coordinates specialist agents for colour analysis, inclusive fit, garment selection and virtual try-on. The result returns as structured data for the retailer to render under its own brand. A retailer or partner can also package proprietary expertise as an agent, publish its contract, and allow other authorised stores or applications to consume it.
 
-The included reference storefront at **`/demo/storefront`** makes that boundary visible: the customer sees a fictional retailer, while operators use `/hub`, `/architecture` and `/traceability` backstage. Its complete-look journey includes a retailer-owned webcam, a preset fallback for demos, tenant-scoped capture storage and a real A2A pipeline invocation. A controlled four-piece tuxedo collection makes colour matching testable across Spring, Autumn, Summer and Winter palettes. A separate **AI Clothes VTO lab** shows the actual `person photo + garment reference → generated image` operation, accepts a local full-body upload and identifies the live `cloth-v3` engine in the result.
+The included reference storefront at **`/demo/storefront`** makes that boundary visible: the customer sees a fictional retailer, while operators use `/hub`, `/architecture` and `/traceability` backstage. Its complete-look journey includes a retailer-owned webcam, a preset fallback for demos, tenant-scoped capture storage and a real A2A pipeline invocation. A controlled four-piece tuxedo collection makes colour matching testable across Spring, Autumn, Summer and Winter palettes. A separate **AI Fashion VTO lab** shows the actual `person photo + product reference → generated image` operation, accepts a local full-body upload and identifies the live engine in the result. It includes two isolated presets: a tuxedo routed to `cloth-v3` and men's Oxford shoes routed to `shoes` with explicit `gender: male`.
 
 ### Value proposition
 
@@ -22,7 +22,9 @@ Most online purchase decisions are a guess, and most retailers cannot justify bu
 - TotalLook does not require an end-customer login.
 - Clients may send an opaque, pseudonymous `consumer_ref`; pseudonymous does not mean untraceable or automatically anonymous.
 - Tenant policies, quotas, catalog access, human review and traceability are enforced at the gateway.
-- Retention and deletion must be configured consistently with the retailer's privacy policy.
+- Uploaded capture bytes and stored generated-image bytes are purged after 24
+  hours by default (`SENSITIVE_IMAGE_RETENTION_HOURS`); non-image audit metadata
+  remains. Deployments must align this value with the retailer's privacy policy.
 
 ---
 
@@ -72,7 +74,7 @@ A rendered, interactive version of this diagram lives at **`/architecture`** in 
 ### `TotalLookCoordinatorAgent`
 Main orchestrator of the whole flow. Runs the four agents in sequence and persists the outcome as a `TotalLookRecommendation`.
 
-**Automatic HITL escalation:** if the VTO returns `fit_confidence < 0.8`, or the garment is in the `outerwear_luxury` category, the agent creates a `stylist_review` suggestion and moves the recommendation to `pending_hitl` for human review.
+**Automatic HITL escalation:** if TotalLook's workflow-confidence heuristic is below `0.8`, or the garment is in the `outerwear_luxury` category, the agent creates a `stylist_review` suggestion and moves the recommendation to `pending_hitl` for human review.
 
 ### `SkinDiagnosticAgent`
 - Calls **YouCam Facial Color Tones Analyzer** for measured skin, eye and hair colour, then derives undertone (`warm/cool/neutral`), seasonal palette and skin depth via `YouCam::ColorTheory`.
@@ -87,7 +89,9 @@ A **100% deterministic** filter (no LLM). It guarantees candidate garments:
 
 ### `StylingVTOAgent`
 - Calls **YouCam AI Clothes Virtual Try-On** with the consumer's body photo and the chosen garment's image.
-- Receives a hyper-realistic try-on image and a `fit_confidence` score (0–1).
+- Receives a generated try-on image. TotalLook derives the stored
+  `fit_confidence` field as an operational workflow-confidence heuristic.
+  It is not a Perfect Corp physical-fit measurement or a size guarantee.
 - Persists the `VTOResult` and memorises the try-on to enrich future recommendations.
 
 ---
@@ -147,6 +151,11 @@ The client downloads the retailer-supplied image (following redirects, capped at
 | `YOUCAM_MODE` | `real` | Calls the real Perfect Corp API |
 | `YOUCAM_MODE` | `fake` (default) | Uses `FakeClient` with simulated data |
 
+Every agent-card, try-on, and complete-look response identifies the current
+integration as `live` or `simulated`. The storefront and independent A2A client
+show the same state visibly, so a simulated result cannot be presented as a
+live YouCam call.
+
 ---
 
 ## LLM usage
@@ -181,7 +190,7 @@ Returns the catalog of agents available to the account.
 {
   "protocol": "A2A",
   "version": "1.0",
-  "account": { "name": "Zara Chic", "slug": "zara-chic" },
+  "account": { "name": "Aurora Atelier", "slug": "aurora-atelier" },
   "agents": [
     { "id": "skin_diagnostic", "name": "Skin Diagnostic Agent", "input": ["selfie_url"] },
     { "id": "styling_vto",     "name": "Styling VTO Agent",     "input": ["garment_sku", "body_photo_url"] },
@@ -199,9 +208,9 @@ Runs the full recommendation flow.
 **Request:**
 ```json
 {
-  "consumer_ref": "client_sofia_101",
-  "selfie_url": "https://cdn.retailer.com/sofia_selfie.jpg",
-  "body_photo_url": "https://cdn.retailer.com/sofia_body.jpg",
+  "consumer_ref": "client_mateo_101",
+  "selfie_url": "https://cdn.retailer.com/mateo_selfie.jpg",
+  "body_photo_url": "https://cdn.retailer.com/mateo_body.jpg",
   "collection": "mens_tuxedos"
 }
 ```
@@ -211,9 +220,9 @@ Runs the full recommendation flow.
 {
   "status": "delivered",
   "garment": {
-    "sku": "ZARA-DRS-01",
-    "name": "Coral Summer Dress",
-    "primary_color_hex": "#FF7F50",
+    "sku": "TUX-AUTUMN-03",
+    "name": "Espresso Velvet Tuxedo",
+    "primary_color_hex": "#3A261F",
     "image_url": "https://...",
     "price": null
   },
@@ -246,7 +255,7 @@ Returns `422` when no garment passes the inclusivity filter.
 
 ### Mission Control (`/`)
 - Multi-tenant view with a brand selector.
-- Metrics: catalog size, registered consumers, looks delivered, pending stylist reviews, average fit confidence.
+- Metrics: catalog size, registered consumers, looks delivered, pending stylist reviews, and average workflow confidence.
 - Latest looks with the VTO image, garment colour swatch, skin undertone and palette swatches, fit-confidence meter and the generated rationale.
 - Human review queue (HITL) with approve/reject actions.
 - Recent brand memories with their confidence.
@@ -316,11 +325,14 @@ YOUCAM_MODE=real          # "real" or "fake" (default: fake)
 YOUCAM_API=...            # Perfect Corp API key (sent as a bearer token)
 YOUCAM_GARMENT_CATEGORY=full_body   # optional, defaults to full_body
 
-# LLM (OpenAI or compatible)
-OPENAI_API_KEY=sk-...
+# Optional LLM (the pipeline has deterministic fallbacks)
+QWENCLOUD_TOKEN=...
+
+# Automatic deletion of stored shopper/generated image bytes
+SENSITIVE_IMAGE_RETENTION_HOURS=24
 ```
 
-Without `OPENAI_API_KEY` the app still works: both LLM calls fall back to their deterministic paths, and every failed invocation is visible at `/traceability`.
+Without `QWENCLOUD_TOKEN` the app still works: both LLM calls fall back to their deterministic paths, and every failed invocation is visible at `/traceability`.
 
 ---
 
@@ -336,12 +348,12 @@ bin/rails db:create db:migrate
 # 3. Load sample data
 bin/rails db:seed
 # → Creates demo accounts:
-#   - Zara Chic   (X-A2A-Key: key_zara_demo_123)
+#   - Aurora Atelier   (X-A2A-Key: key_aurora_demo_123)
 #   - Velvet & Co (X-A2A-Key: key_velvet_demo_456)
 
 # 4. Boot every service
 bin/dev
-# Starts: Rails (Puma) + Sidekiq + Solid Queue + CSS watcher
+# Starts Rails on http://localhost:5001 plus the background worker.
 ```
 
 For a real Perfect Corp virtual try-on, the garment URLs must be reachable by
@@ -351,8 +363,8 @@ Perfect Corp. When running behind a public tunnel or deployed host, reseed with:
 TOTALLOOK_PUBLIC_URL=https://your-public-host.example bin/rails db:seed
 ```
 
-On localhost, use `YOUCAM_MODE=fake` to test the whole UX without remote image
-fetches or credits. The webcam selfie and the full-body VTO photo are separate:
+On localhost, use `YOUCAM_MODE=fake` to test the whole UX without credits. The
+webcam selfie and the full-body VTO photo are separate:
 the former drives colour analysis; the latter drives the rendered try-on.
 
 In real mode, the VTO lab accepts a multipart body-photo upload. TotalLook sends
@@ -376,15 +388,30 @@ Typical rejections are `error_face_position_too_small`, `error_face_not_forward_
 ## Quick end-to-end test
 
 ```bash
-curl -X POST http://localhost:3000/api/v1/a2a/invoke \
+curl -X POST http://localhost:5001/api/v1/a2a/invoke \
   -H "Content-Type: application/json" \
-  -H "X-A2A-Key: key_zara_demo_123" \
+  -H "X-A2A-Key: key_aurora_demo_123" \
   -d '{
-    "consumer_ref": "client_sofia_101",
-    "selfie_url": "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=800&h=800&fit=facearea&facepad=1.6",
-    "body_photo_url": "https://plugins-media.makeupar.com/strapi/assets/clothes_03_cccd5d4803.jpeg"
+    "consumer_ref": "client_mateo_101",
+    "selfie_url": "http://localhost:5001/demo-assets/aurora-demo-face.jpg",
+    "body_photo_url": "http://localhost:5001/demo-assets/aurora-demo-body.png",
+    "collection": "mens_tuxedos"
   }'
 ```
+
+For the judged recording, use `YOUCAM_MODE=real` and verify the disclosure:
+
+```bash
+bin/hackathon-check
+```
+
+## Hackathon submission
+
+- [Submission checklist and judging evidence](docs/HACKATHON_SUBMISSION.md)
+- [Asset rights and demo-image provenance](docs/ASSET_RIGHTS.md)
+- The reference demo uses only fictional retailer names.
+- The repository does not contain API credentials; judges provide them through
+  environment variables.
 
 ---
 

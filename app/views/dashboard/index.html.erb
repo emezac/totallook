@@ -60,7 +60,7 @@
       <div class="value <%= "is-alert" if @pending_suggestions.any? %>"><%= @pending_suggestions.size %></div>
       <div class="note">
         <% if @avg_fit_confidence %>
-          avg fit <%= (@avg_fit_confidence * 100).round %>%
+          avg workflow confidence <%= (@avg_fit_confidence * 100).round %>%
         <% else %>
           no pending escalations
         <% end %>
@@ -140,7 +140,7 @@
             <div class="fit <%= "is-low" if fit && fit < 0.8 %>">
               <% if fit %>
                 <div class="num"><%= (fit * 100).round %></div>
-                <div class="lbl">Fit confidence</div>
+                <div class="lbl">Workflow confidence</div>
                 <div class="bar"><span style="width: <%= (fit * 100).round %>%;"></span></div>
               <% else %>
                 <div class="lbl">No VTO</div>
@@ -176,7 +176,7 @@
               </p>
               <% if sug.payload["fit_confidence"].present? %>
                 <div class="conf">
-                  <span>FIT <%= (sug.payload["fit_confidence"].to_f * 100).round %>%</span>
+                  <span>CONFIDENCE <%= (sug.payload["fit_confidence"].to_f * 100).round %>%</span>
                   <span class="track"><span style="width: <%= (sug.payload["fit_confidence"].to_f * 100).round %>%;"></span></span>
                   <span><%= sug.payload["sku"] %></span>
                 </div>
@@ -254,6 +254,6 @@
   </div>
 <% else %>
   <div class="empty">
-    No brands registered. Run <code>rails db:seed</code> to load Zara Chic and Velvet &amp; Co.
+    No brands registered. Run <code>rails db:seed</code> to load Aurora Atelier and Velvet &amp; Co.
   </div>
 <% end %>

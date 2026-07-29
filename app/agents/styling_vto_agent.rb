@@ -9,11 +9,12 @@ class StylingVTOAgent < ApplicationAgent
   # category defaults to the garment's own category, resolved to the right
   # YouCam VTO feature (clothes, shoes, bag, accessory, …). Pass an explicit
   # category to override.
-  def call(consumer, garment, body_photo_url:, category: nil)
+  def call(consumer, garment, body_photo_url:, category: nil, gender: nil)
     result = you_cam.try_on(
       category:          category || garment.category,
       person_image_url:  body_photo_url,
-      garment_image_url: garment.image_url
+      garment_image_url: garment.image_url,
+      gender:             gender
     )
 
     vto = VTOResult.create!(

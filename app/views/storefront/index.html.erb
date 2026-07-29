@@ -3,7 +3,7 @@
 <div class="client-storefront">
   <section class="client-hero" id="new">
     <div class="client-hero-media">
-      <img src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1400&q=85"
+      <img src="/tuxedos/espresso-velvet.png"
            alt="Aurora Atelier seasonal collection" loading="eager">
     </div>
     <div class="client-hero-copy">
@@ -19,7 +19,7 @@
     <h2>Your store experience.<br>A more certain decision.</h2>
     <p>
       Choose a piece from the Aurora collection. Our digital fitting room
-      generates a preview and fit confidence without asking you to create
+      generates a visual preview and workflow confidence without asking you to create
       a separate TotalLook account.
     </p>
   </section>
@@ -69,9 +69,9 @@
            data-storefront-camera-invoke-endpoint-value="/api/v1/a2a/invoke"
            data-storefront-camera-key-value="<%= @playground_key %>"
            data-storefront-camera-consumer-ref-value="<%= @consumer_ref %>"
-           data-storefront-camera-body-value="https://images.unsplash.com/photo-1692297188668-c609126f8f36?w=900&q=85&fit=crop"
+           data-storefront-camera-body-value="<%= @demo_body_url %>"
            data-storefront-camera-collection-value="mens_tuxedos"
-           data-storefront-camera-fallback-value="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=720&q=85&fit=crop&crop=face">
+           data-storefront-camera-fallback-value="<%= @demo_face_url %>">
     <div class="client-camera-head">
       <div>
         <span class="client-kicker">Aurora AI stylist · Men's formalwear</span>
@@ -113,8 +113,8 @@
           </div>
 
           <p class="client-camera-notice" data-storefront-camera-target="notice" hidden>
-            Camera access was not available. The preset follows the same
-            tenant-scoped pipeline.
+            Camera access was not available. The preset is a synthetic,
+            project-owned model and follows the same tenant-scoped pipeline.
           </p>
           <p class="client-camera-status" data-storefront-camera-target="status" aria-live="polite">
             Open the camera or use the demo portrait to begin.
@@ -131,7 +131,7 @@
           <label class="client-body-url">
             <span>Full-body photo URL for the virtual try-on</span>
             <input type="url"
-                   value="https://images.unsplash.com/photo-1692297188668-c609126f8f36?w=900&q=85&fit=crop"
+                   value="<%= @demo_body_url %>"
                    data-storefront-camera-target="bodyInput">
             <small>
               The selfie determines colour matching. This separate full-body
@@ -146,8 +146,10 @@
             Generate my complete look
           </button>
           <p class="client-consent">
-            This demonstration stores the capture under the opaque reference
-            <code><%= @consumer_ref %></code>. No TotalLook customer account is created.
+            By continuing, you consent to image processing for this demonstration.
+            Captured image bytes are automatically purged after 24 hours; audit
+            metadata remains under opaque reference <code><%= @consumer_ref %></code>.
+            No TotalLook customer account is created.
           </p>
         </div>
 
@@ -200,7 +202,7 @@
               </div>
               <div class="fit" data-storefront-camera-target="fitBox">
                 <div class="num"><span data-storefront-camera-target="fitNum">—</span></div>
-                <div class="lbl">Fit confidence</div>
+                <div class="lbl">Workflow confidence</div>
                 <div class="bar"><span data-storefront-camera-target="fitBar" style="width:0%"></span></div>
               </div>
             </div>
@@ -219,17 +221,22 @@
            data-playground-endpoint-value="/api/v1/a2a/tryon"
            data-playground-key-value="<%= @playground_key %>"
            data-playground-consumer-ref-value="<%= @consumer_ref %>"
-           data-playground-body-value="https://images.unsplash.com/photo-1692297188668-c609126f8f36?w=900&q=85&fit=crop">
+           data-playground-body-value="<%= @demo_body_url %>">
     <div class="client-fitting-head">
       <div>
-        <span class="client-kicker">Live demo · Perfect Corp AI Clothes Virtual Try-On</span>
+        <span class="client-kicker">
+          <%= @youcam_mode == "real" ? "LIVE API" : "SIMULATED MODE" %>
+          · Perfect Corp AI Clothes Virtual Try-On
+        </span>
         <h2>See the garment<br>become a new image.</h2>
         <p>
           This is independent from colour matching. Supply a full-body photo,
           choose a tuxedo reference, and <code>cloth-v3</code> generates the output.
         </p>
       </div>
-      <span class="client-mode">StylingVTOAgent · cloth-v3 · <%= @youcam_mode %></span>
+      <span class="client-mode">
+        <%= @youcam_mode == "real" ? "Perfect Corp · cloth-v3 · live" : "Simulator · no external API call" %>
+      </span>
     </div>
 
     <% if @playground_key.present? && @garments.any? %>
@@ -245,7 +252,7 @@
           <div class="vto-input-comparison">
             <figure>
               <span>Person input</span>
-              <img src="https://images.unsplash.com/photo-1692297188668-c609126f8f36?w=900&q=85&fit=crop"
+              <img src="<%= @demo_body_url %>"
                    alt="Full-body person input for virtual try-on"
                    data-playground-target="personPreview">
               <label class="vto-upload">
@@ -286,8 +293,10 @@
                   data-playground-target="button"
                   data-action="click->playground#run">Generate real AI Clothes try-on</button>
           <p class="client-consent">
-            By continuing, you consent to this demo processing the supplied image
-            for virtual try-on. Session reference: <code><%= @consumer_ref %></code>.
+            By continuing, you consent to image processing for virtual try-on.
+            Input and generated image bytes are automatically purged after 24
+            hours. The preview is not a size, fit, or fabric-behaviour guarantee.
+            Session: <code><%= @consumer_ref %></code>.
           </p>
         </div>
 
@@ -306,7 +315,7 @@
             </div>
             <div class="fit" data-playground-target="fitBox">
               <div class="num"><span data-playground-target="fitNum">—</span></div>
-              <div class="lbl">Fit confidence</div>
+              <div class="lbl">Workflow confidence</div>
               <div class="bar"><span data-playground-target="fitBar" style="width:0%"></span></div>
             </div>
           </div>

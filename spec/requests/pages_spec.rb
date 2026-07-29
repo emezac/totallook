@@ -11,7 +11,7 @@ require "rails_helper"
 # shipped numbers that were not.
 RSpec.describe "Operator pages", type: :request do
   let!(:account) do
-    Account.create!(name: "Zara Chic", slug: "zara-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}")
+    Account.create!(name: "Aurora Atelier", slug: "aurora-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}")
   end
 
   # Tags stripped so assertions are about the text, not the markup.

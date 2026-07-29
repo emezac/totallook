@@ -12,7 +12,7 @@ Run with:
     adk web                   # then open the printed URL and pick 'totallook_demo'
 
 Prerequisites:
-    - TotalLook Rails app running (default http://localhost:5000).
+    - TotalLook Rails app running (default http://localhost:5001).
     - For a guaranteed live run, set YOUCAM_MODE=fake in the Rails app's .env
       (real mode requires clean frontal close-up selfies).
 """
@@ -69,12 +69,12 @@ You talk to TotalLook as an EXTERNAL client over its A2A (agent-to-agent) HTTP A
 
 YOUR TOOLS
 - check_backend_health — verify the Rails backend is reachable.
-- list_brands — show the two seeded tenants (Zara Chic, Velvet & Co), their demo
+- list_brands — show the two seeded tenants (Aurora Atelier, Velvet & Co), their demo
   consumers, catalogs, and which one always triggers a human review.
 - onboard_store(name) — self-service onboarding; issues a fresh A2A key so ANY
   store can join. Pass that key as brand_or_key to register_garment and tryon.
 - register_garment(brand_or_key, sku, ...) — add a garment to a store's catalog.
-- discover_agents(brand) — A2A discovery for a brand ('zara' or 'velvet'). Each
+- discover_agents(brand) — A2A discovery for a brand ('aurora' or 'velvet'). Each
   brand's key returns only that account's agents (multi-tenant isolation).
 - tryon(brand_or_key, ...) — FACE-LESS virtual try-on (the store's main entry
   point): just a garment (SKU or public image URL) + a body photo. No selfie.

@@ -216,7 +216,7 @@
           <text class="dg-sub" x="1112" y="328">Hyper-realistic try-on</text>
           <text class="dg-sub" x="1112" y="346">Persists VTOResult</text>
           <rect class="dg-chip" x="1112" y="356" width="128" height="20" rx="3" />
-          <text class="dg-chip-text" x="1122" y="370">fit_confidence</text>
+          <text class="dg-chip-text" x="1122" y="370">workflow confidence</text>
         </g>
 
         <!-- ─────────────── STEP 05 · RATIONALE ─────────────── -->
@@ -436,13 +436,14 @@
       <div>
         <div class="code-block">
           <div class="code-head">Request</div>
-<pre>curl -X POST http://localhost:3000/api/v1/a2a/invoke \
+<pre>curl -X POST http://localhost:5001/api/v1/a2a/invoke \
   -H "Content-Type: application/json" \
-  -H "X-A2A-Key: key_zara_demo_123" \
+  -H "X-A2A-Key: key_aurora_demo_123" \
   -d '{
-    "consumer_ref": "client_sofia_101",
+    "consumer_ref": "client_mateo_101",
     "selfie_url": "https://cdn.tienda.com/selfie.jpg",
-    "body_photo_url": "https://cdn.tienda.com/cuerpo.jpg"
+    "body_photo_url": "https://cdn.tienda.com/cuerpo.jpg",
+    "collection": "mens_tuxedos"
   }'</pre>
         </div>
 
@@ -451,13 +452,13 @@
 <pre>{
   "status": "delivered",
   "garment": {
-    "sku": "ZARA-DRS-01",
-    "name": "Coral Summer Dress",
-    "primary_color_hex": "#FF7F50",
+    "sku": "TUX-AUTUMN-03",
+    "name": "Espresso Velvet Tuxedo",
+    "primary_color_hex": "#3A261F",
     "image_url": "https://…"
   },
   "vto_image_url": "https://yce-cdn.perfectcorp.com/…",
-  "rationale": "The coral dress brings out your warm undertone…"
+  "rationale": "The espresso tuxedo is the strongest measured match…"
 }</pre>
         </div>
       </div>
@@ -498,7 +499,7 @@
         <div class="d-tag">Human judgement</div>
         <h3>Doubt is escalated, not hidden</h3>
         <p>
-          With <code>fit_confidence &lt; 0.8</code> or the <code>outerwear_luxury</code> category,
+          With workflow confidence below <code>0.8</code> or the <code>outerwear_luxury</code> category,
           the recommendation moves to <code>pending_hitl</code> and lands on the stylist's desk,
           flagged high priority below 0.6.
         </p>
@@ -552,7 +553,7 @@
           <tr><td><code>garments</code></td><td>Catalog with <code>size_chart</code>, colour and adaptive flag</td></tr>
           <tr><td><code>consumers</code></td><td>Body measurements, fit preference, adaptive needs</td></tr>
           <tr><td><code>skin_profiles</code></td><td>Colour analysis output plus the raw YouCam response</td></tr>
-          <tr><td><code>vto_results</code></td><td>Virtual try-on image and <code>fit_confidence</code></td></tr>
+          <tr><td><code>vto_results</code></td><td>Virtual try-on image and TotalLook workflow-confidence heuristic</td></tr>
           <tr><td><code>total_look_recommendations</code></td><td>Joins consumer, garment, profile, VTO and status</td></tr>
           <tr><td><code>agentkit_memories</code></td><td><%= @embedding_dims %>-dimension embeddings with an HNSW index</td></tr>
           <tr><td><code>agentkit_agent_logs</code></td><td>Tokens, cost and duration of every invocation</td></tr>

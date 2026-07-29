@@ -9,6 +9,7 @@
 
 # Ignore all environment files.
 /.env*
+!/.env.example
 
 # Ignore all logfiles and tempfiles.
 /log/*
@@ -30,9 +31,12 @@
 
 /public/assets
 
+# Python bytecode is generated locally by the demo clients.
+__pycache__/
+*.py[cod]
+
 # Ignore key files for decrypting credentials and more.
 /config/*.key
 
 # Ignore Redis dump files.
 /dump.rdb
-

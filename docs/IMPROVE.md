@@ -224,7 +224,7 @@ Seed a demo run that exercises the range the product claims to handle:
    catalog, so `InclusivityGuardAgent` visibly does work — and ideally one that triggers
    `NoEligibleGarmentsError` and the 422 path.
 3. **One recommendation that escalates**: either a `outerwear_luxury` garment (Velvet & Co's
-   `VLT-COAT-01` already qualifies) or a low `fit_confidence`, so the stylist's desk is
+   `VLT-FORMAL-01` already qualifies) or a low workflow confidence, so the stylist's desk is
    populated during the demo and approve/reject can be shown end to end.
 4. **A cost figure.** Once item 1 is fixed, `/traceability` sums tokens and USD. "A complete
    look costs $X in inference and Y YouCam units" is the single most persuasive number you

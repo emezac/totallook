@@ -7,7 +7,7 @@ require "rails_helper"
 # dashboard, the traceability trail, and anything a partner fetched over A2A —
 # became a broken image two hours after it was generated.
 RSpec.describe VTOResult do
-  let(:account)  { Account.create!(name: "Zara Chic", slug: "zara-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}") }
+  let(:account)  { Account.create!(name: "Aurora Atelier", slug: "aurora-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}") }
   let(:consumer) { Consumer.create!(account: account, external_ref: "c#{SecureRandom.hex(3)}") }
   let(:garment)  { Garment.create!(account: account, sku: "SKU-1", name: "Dress", category: "dress", image_url: "https://e.com/d.jpg") }
 

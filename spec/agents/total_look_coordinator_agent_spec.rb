@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe TotalLookCoordinatorAgent do
-  let(:account)  { Account.create!(name: "Zara Chic", slug: "zara-chic", a2a_key: "key_zara") }
-  let(:user)     { User.create!(email: "stylist@zara.com", password: "pass!", account: account) }
+  let(:account)  { Account.create!(name: "Aurora Atelier", slug: "aurora-atelier", a2a_key: "key_aurora") }
+  let(:user)     { User.create!(email: "stylist@aurora.example", password: "pass!", account: account) }
   let(:consumer) { Consumer.create!(account: account, external_ref: "client_101", fit_preference: "slim") }
   let!(:garment) { Garment.create!(account: account, sku: "SKU-DRESS-01", name: "Summer Dress", category: "dress", primary_color_hex: "#FF7F50", image_url: "https://example.com/dress.jpg") }
 
@@ -30,6 +30,21 @@ RSpec.describe TotalLookCoordinatorAgent do
     expect(rec.skin_profile).to be_present
     expect(rec.vto_result).to be_present
     expect(rec.rationale).to be_present
+  end
+
+  it "filters a materialized garment pool for an adaptive-needs consumer" do
+    consumer.update!(adaptive_needs: true)
+    garment.update!(adaptive_friendly: true)
+
+    rec = described_class.new(user: user, account: account).call(
+      consumer: consumer,
+      selfie_url: nil,
+      body_photo_url: "https://example.com/body.jpg",
+      garment_pool: [garment]
+    )
+
+    expect(rec).to be_persisted
+    expect(rec.garment).to eq(garment)
   end
 
   it "raises NoEligibleGarmentsError when the catalog has no eligible garments" do

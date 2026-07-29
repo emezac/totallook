@@ -3,8 +3,8 @@
 require "rails_helper"
 
 RSpec.describe StyleDreamingJob do
-  let(:account) { Account.create!(name: "Zara Chic", slug: "zara-chic", a2a_key: "key_zara") }
-  let(:user)    { User.create!(email: "stylist@zara.com", password: "pass!", account: account) }
+  let(:account) { Account.create!(name: "Aurora Atelier", slug: "aurora-atelier", a2a_key: "key_aurora") }
+  let(:user)    { User.create!(email: "stylist@aurora.example", password: "pass!", account: account) }
 
   before do
     Agentkit.config.memory.dreaming.min_recalls = 0

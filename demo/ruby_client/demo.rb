@@ -6,7 +6,7 @@
 #   ruby demo/ruby_client/demo.rb
 #
 # Env:
-#   TOTALLOOK_URL  backend base URL (default http://localhost:5000)
+#   TOTALLOOK_URL  backend base URL (default http://localhost:5001)
 #
 # Tip: run the backend with YOUCAM_MODE=fake for instant, deterministic try-ons.
 
@@ -49,8 +49,8 @@ def fit_bar(conf)
 end
 
 # ── the showcase ─────────────────────────────────────────────────────────────
-BASE = ENV["TOTALLOOK_URL"] || "http://localhost:5000"
-BODY = "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&q=80"
+BASE = ENV["TOTALLOOK_URL"] || "http://localhost:5001"
+BODY = "#{BASE}/demo-assets/aurora-demo-body.png"
 
 puts
 puts bold(cyan("  T O T A L L O O K")) + dim("  ·  Ruby A2A client")
@@ -63,7 +63,7 @@ begin
   if client.healthy?
     puts green("  ✓ backend reachable")
   else
-    puts red("  ✗ backend not reachable — start it with `bin/rails server -p 5000`")
+    puts red("  ✗ backend not reachable — start it with `bin/rails server -p 5001`")
     exit(1)
   end
 
@@ -74,14 +74,16 @@ begin
     puts "  #{dim('a2a_key')}  #{cyan(r['a2a_key'])}"
   end
 
-  step(3, "Register a multi-category catalogue")
+  step(3, "Register a men's formalwear catalogue")
   catalogue = [
-    { sku: "AUR-DRESS-01", name: "Sunset Wrap Dress", category: "dress",
-      image_url: "https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?w=800", primary_color_hex: "#FF7F50" },
-    { sku: "AUR-SHOE-01", name: "Ivory Leather Loafers", category: "shoes",
-      image_url: "https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800", primary_color_hex: "#EDE6D6" },
-    { sku: "AUR-BAG-01", name: "Cognac Structured Tote", category: "bag",
-      image_url: "https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=800", primary_color_hex: "#8B4513" }
+    { sku: "TUX-DEMO-01", name: "Obsidian Demo Tuxedo", category: "cloth",
+      image_url: "#{BASE}/tuxedos/obsidian-black.png", primary_color_hex: "#111214" },
+    { sku: "TUX-DEMO-02", name: "Warm Ivory Dinner Jacket", category: "cloth",
+      image_url: "#{BASE}/tuxedos/warm-ivory.png", primary_color_hex: "#E8DDC7" },
+    { sku: "TUX-DEMO-03", name: "Espresso Velvet Tuxedo", category: "cloth",
+      image_url: "#{BASE}/tuxedos/espresso-velvet.png", primary_color_hex: "#3A261F" },
+    { sku: "TUX-DEMO-04", name: "Slate Blue Dinner Suit", category: "cloth",
+      image_url: "#{BASE}/tuxedos/slate-blue.png", primary_color_hex: "#596675" }
   ]
   catalogue.each do |g|
     res = client.register_garment(**g)

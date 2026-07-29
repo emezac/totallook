@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TotalLook — Google ADK Python Web Demo</title>
+  <title>TotalLook — Independent A2A Web Client</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -414,7 +414,7 @@
     <div class="brand-title">
       <span>👗</span>
       <span class="logo">TotalLook</span>
-      <span style="color: var(--text-muted); font-weight: 400; font-size: 1rem;">| Google ADK Web Demo</span>
+      <span style="color: var(--text-muted); font-weight: 400; font-size: 1rem;">| Independent A2A Web Client</span>
     </div>
     <div id="healthBadge" class="status-badge">
       <div class="status-dot"></div>
@@ -430,7 +430,7 @@
       <div class="tenant-select-group">
         <span class="label">Brand / Tenant:</span>
         <select id="brandSelect" onchange="onBrandChange()">
-          <option value="zara">Zara Chic (key_zara_demo_123)</option>
+          <option value="aurora">Aurora Atelier (key_aurora_demo_123)</option>
           <option value="velvet">Velvet & Co (key_velvet_demo_456 - HITL Luxury)</option>
           <option value="custom">Custom A2A Key...</option>
         </select>
@@ -443,7 +443,7 @@
 
     <!-- Navigation Tabs -->
     <div class="tabs-bar">
-      <button class="tab-btn active" onclick="switchTab('chatTab', this)">💬 AI Stylist Chat (ADK Agent)</button>
+      <button class="tab-btn active" onclick="switchTab('chatTab', this)">💬 AI Stylist Chat (A2A Client)</button>
       <button class="tab-btn" onclick="switchTab('explorerTab', this)">📡 A2A Agent Explorer</button>
       <button class="tab-btn" onclick="switchTab('vtoTab', this)">👗 Try-On Playground</button>
       <button class="tab-btn" onclick="switchTab('onboardTab', this)">🏪 Onboard Store</button>
@@ -454,18 +454,18 @@
     <div id="chatTab" class="tab-content active">
       <div class="card grid-2">
         <div>
-          <h2 style="margin-bottom: 0.5rem;">Google ADK Agent Chat</h2>
+          <h2 style="margin-bottom: 0.5rem;">Independent A2A Agent Chat</h2>
           <p class="label" style="margin-bottom: 1rem;">
-            Powered by Qwen Cloud (via LiteLLM) consuming TotalLook A2A protocol over HTTP.
+            A retailer-side client consuming the TotalLook A2A protocol over HTTP.
           </p>
           <div class="chat-container">
             <div id="chatMessages" class="chat-messages">
               <div class="chat-msg assistant">
-                👋 Hello! I am your <b>TotalLook AI Stylist Agent</b>. Ask me to style Sofia at Zara, explore agents at Velvet, or onboard a store!
+                👋 Hello! I am your <b>TotalLook AI Stylist Agent</b>. Ask me to style Mateo for a formal event, explore agents at Velvet, or onboard a store!
               </div>
             </div>
             <div class="chat-input-bar">
-              <input type="text" id="chatInput" placeholder="e.g. style Sofia at Zara, or run the full demo..." onkeydown="if(event.key==='Enter') sendChatMessage()" />
+              <input type="text" id="chatInput" placeholder="e.g. style Mateo in a tuxedo, or run the full demo..." onkeydown="if(event.key==='Enter') sendChatMessage()" />
               <button class="btn" onclick="sendChatMessage()">Send</button>
             </div>
           </div>
@@ -474,11 +474,11 @@
         <div class="vto-card">
           <h3>Latest Recommendation & Try-On</h3>
           <div class="vto-img-wrapper">
-            <img id="vtoPreviewImg" src="https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&q=80" alt="VTO Preview" />
+            <img id="vtoPreviewImg" src="http://localhost:5001/demo-assets/aurora-demo-body.png" alt="VTO Preview" />
           </div>
           <div style="width: 100%; text-align: left;">
             <div style="display: flex; justify-content: space-between; margin-bottom: 0.35rem;">
-              <span class="label">Fit Confidence</span>
+              <span class="label">Workflow Confidence</span>
               <span id="confidenceVal" style="font-weight: 600; color: var(--accent-success);">0.95</span>
             </div>
             <div class="confidence-meter">
@@ -486,7 +486,7 @@
             </div>
           </div>
           <div id="garmentDetail" style="width: 100%; background: var(--surface-glass); padding: 1rem; border-radius: 0.5rem; font-size: 0.9rem; text-align: left;">
-            <b>Selected Item:</b> <span id="garmentName">Sunset Wrap Dress</span> (<code id="garmentSku">ZARA-DRESS-001</code>)<br>
+            <b>Selected Item:</b> <span id="garmentName">Espresso Velvet Tuxedo</span> (<code id="garmentSku">TUX-AUTUMN-03</code>)<br>
             <b>Status:</b> <span id="garmentStatus" style="color: var(--accent-success);">delivered</span>
           </div>
         </div>
@@ -514,26 +514,33 @@
     <div id="vtoTab" class="tab-content">
       <div class="card grid-2">
         <div>
-          <h2>Face-LESS Virtual Try-On</h2>
-          <p class="label" style="margin-bottom: 1.5rem;">Direct retail try-on entry point (no selfie needed).</p>
+          <h2>AI Fashion Virtual Try-On</h2>
+          <p class="label" style="margin-bottom: 1.5rem;">Direct retail try-on for clothes or shoes (no selfie needed).</p>
           
           <div style="display: flex; flex-direction: column; gap: 1rem;">
             <div>
-              <span class="label">Garment SKU (or public URL):</span>
-              <input type="text" id="vtoSkuInput" value="ZARA-DRESS-001" style="width: 100%; margin-top: 0.35rem;" />
+              <span class="label">Demo preset:</span>
+              <div style="display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 0.5rem;">
+                <button id="vtoTuxedoPreset" class="btn" type="button" onclick="setTryonPreset('TUX-AUTUMN-03')">👔 Men's tuxedo</button>
+                <button id="vtoShoesPreset" class="btn" type="button" onclick="setTryonPreset('SHOE-MENS-01')">👞 Men's Oxford shoes</button>
+              </div>
+            </div>
+            <div>
+              <span class="label">Catalog SKU:</span>
+              <input type="text" id="vtoSkuInput" value="TUX-AUTUMN-03" style="width: 100%; margin-top: 0.35rem;" />
             </div>
             <div>
               <span class="label">Body Photo URL:</span>
-              <input type="text" id="vtoBodyInput" value="https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&q=80" style="width: 100%; margin-top: 0.35rem;" />
+              <input type="text" id="vtoBodyInput" value="http://localhost:5001/demo-assets/aurora-demo-body.png" style="width: 100%; margin-top: 0.35rem;" />
             </div>
-            <button class="btn btn-gradient" style="margin-top: 0.5rem;" onclick="runDirectTryon()">🚀 Run Try-On</button>
+            <button class="btn btn-gradient" style="margin-top: 0.5rem;" onclick="runDirectTryon()">🚀 Run selected Try-On</button>
           </div>
         </div>
 
         <div class="vto-card">
           <h3>Try-On Output</h3>
           <div class="vto-img-wrapper">
-            <img id="playgroundImg" src="https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&q=80" alt="Playground Result" />
+            <img id="playgroundImg" src="http://localhost:5001/demo-assets/aurora-demo-body.png" alt="Playground Result" />
           </div>
           <div id="playgroundResultText" class="label">Result metadata will appear here.</div>
         </div>
@@ -631,7 +638,7 @@
             </div>
             <div class="fallback-step" id="step-llm">
               <span class="step-icon">🤖</span>
-              <div><b>LLM Garment Selection</b><br><span class="label" id="step-llm-detail">Waiting — Qwen picks optimal SKU.</span></div>
+              <div><b>Garment Selection</b><br><span class="label" id="step-llm-detail">Waiting — policy-aware ranking selects a SKU.</span></div>
             </div>
             <div class="fallback-step" id="step-vto">
               <span class="step-icon">👗</span>
@@ -639,7 +646,7 @@
             </div>
             <div class="fallback-step" id="step-hitl">
               <span class="step-icon">👤</span>
-              <div><b>HITL Check</b><br><span class="label" id="step-hitl-detail">Waiting — escalates if fit_confidence &lt; 0.8.</span></div>
+              <div><b>HITL Check</b><br><span class="label" id="step-hitl-detail">Waiting — escalates when workflow confidence is low.</span></div>
             </div>
           </div>
 
@@ -667,7 +674,7 @@
 
   <script>
     // Global State
-    let currentBrand = 'zara';
+    let currentBrand = 'aurora';
 
     async function checkHealth() {
       try {
@@ -678,7 +685,9 @@
         if (data.status === 'healthy') {
           badge.style.background = 'rgba(16, 185, 129, 0.1)';
           badge.style.color = '#10b981';
-          text.innerText = `Rails Backend Active (${data.backend_url})`;
+          const integration = data.integration || {};
+          const mode = integration.mode === 'live' ? 'LIVE YOUCAM API' : 'SIMULATED';
+          text.innerText = `Backend Active · ${mode}`;
         } else {
           badge.style.background = 'rgba(239, 68, 68, 0.1)';
           badge.style.color = '#ef4444';
@@ -793,25 +802,46 @@
       }
     }
 
+    function setTryonPreset(sku) {
+      document.getElementById('vtoSkuInput').value = sku;
+      const isShoes = sku === 'SHOE-MENS-01';
+      document.getElementById('playgroundResultText').innerText = isShoes
+        ? 'Ready: men’s Shoes VTO · explicit gender=male · one live YouCam task when run.'
+        : 'Ready: men’s AI Clothes VTO · cloth-v3 · one live YouCam task when run.';
+    }
+
     async function runDirectTryon() {
-      const sku = document.getElementById('vtoSkuInput').value;
+      const sku = document.getElementById('vtoSkuInput').value.trim();
       const bodyUrl = document.getElementById('vtoBodyInput').value;
+      const gender = sku === 'SHOE-MENS-01' ? 'male' : '';
+      const resultText = document.getElementById('playgroundResultText');
+      resultText.innerText = `Running ${sku}…`;
 
       try {
         const res = await fetch('/api/tryon', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ brand_or_key: currentBrand, garment_sku: sku, body_photo_url: bodyUrl })
+          body: JSON.stringify({
+            brand_or_key: currentBrand,
+            garment_sku: sku,
+            body_photo_url: bodyUrl,
+            gender: gender
+          })
         });
         const data = await res.json();
 
+        if (!res.ok || data.error) {
+          resultText.innerText = `Try-On failed (${data.http_code || res.status}): ${data.error || 'Unknown provider error'}`;
+          return;
+        }
         if (data.vto_image_url) {
           document.getElementById('playgroundImg').src = data.vto_image_url;
         }
-        document.getElementById('playgroundResultText').innerText = 
-          `Status: ${data.status} | Fit Confidence: ${data.fit_confidence || '0.95'} | Category: ${data.vto_category || 'auto'}`;
+        const integration = data.integration || {};
+        resultText.innerText =
+          `Status: ${data.status} | ${integration.mode || 'unknown'} | ${data.provider || 'provider not reported'} | Workflow Confidence: ${data.fit_confidence ?? 'not reported'} | Category: ${data.vto_category || 'auto'}${gender ? ' | Gender: male' : ''}`;
       } catch(e) {
-        alert('Error performing tryon');
+        resultText.innerText = `Try-On request failed: ${e.message}`;
       }
     }
 
@@ -863,7 +893,7 @@
         video.style.display = 'none';
 
         // Inject a face portrait so the viewfinder looks realistic
-        const FACE_URL = 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=640&q=85&fit=crop&crop=face';
+        const FACE_URL = 'http://localhost:5001/demo-assets/aurora-demo-face.jpg';
         const faceImg = document.createElement('img');
         faceImg.id = 'cameraFacePlaceholder';
         faceImg.src = FACE_URL;
@@ -907,8 +937,8 @@
     }
 
     function useFallbackSelfie() {
-      // Use a preset Unsplash portrait as the selfie (no camera needed)
-      _capturedDataUrl = 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=640&q=80';
+      // Use the project-owned synthetic portrait (no camera needed).
+      _capturedDataUrl = 'http://localhost:5001/demo-assets/aurora-demo-face.jpg';
       showCapturedPreview(_capturedDataUrl);
       document.getElementById('cameraError').style.display = 'none';
     }
@@ -933,49 +963,69 @@
       });
       document.getElementById('step-skin-detail').innerText = 'Waiting — send a selfie to start.';
       document.getElementById('step-guard-detail').innerText = 'Waiting — filters catalog by measurements.';
-      document.getElementById('step-llm-detail').innerText = 'Waiting — Qwen picks optimal SKU.';
+      document.getElementById('step-llm-detail').innerText = 'Waiting — policy-aware ranking selects a SKU.';
       document.getElementById('step-vto-detail').innerText = 'Waiting — YouCam virtual try-on.';
-      document.getElementById('step-hitl-detail').innerText = 'Waiting — escalates if fit_confidence < 0.8.';
+      document.getElementById('step-hitl-detail').innerText = 'Waiting — escalates when workflow confidence is low.';
       document.getElementById('fallbackPill').style.display = 'none';
       document.getElementById('cameraResultCard').style.display = 'none';
     }
 
     async function runWithCapturedSelfie() {
       _resetSteps();
-      const brand = currentBrand || 'zara';
+      const brand = currentBrand || 'aurora';
       const selfieUrl = (typeof _capturedDataUrl === 'string' && _capturedDataUrl.startsWith('http'))
         ? _capturedDataUrl
-        : 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=640&q=80';
+        : 'http://localhost:5001/demo-assets/aurora-demo-face.jpg';
 
       _setStep('skin', 'active', 'Analyzing face color tones via YouCam SkinDiagnosticAgent...');
-      await _sleep(900);
-      _setStep('skin', 'done', '✓ undertone=warm · palette=Warm Autumn · skin_depth=medium');
+      _setStep('guard', 'active', 'Applying tenant catalogue and inclusivity policy...');
+      _setStep('llm', 'active', 'Ranking eligible garments with measured colour evidence...');
+      _setStep('vto', 'active', 'Waiting for AI Clothes VTO output...');
 
-      _setStep('guard', 'active', 'Filtering catalog by measurements + adaptive_needs...');
-      await _sleep(700);
-      _setStep('guard', 'done', '✓ 3 garments pass size check (adaptive_friendly=true)');
-
-      _setStep('llm', 'active', 'Qwen selecting optimal SKU from 3 candidates...');
-      await _sleep(1200);
-      _setStep('llm', 'done', '✓ Selected: ZARA-DRS-01 Coral Summer Dress (analogous warm-autumn match)');
-
-      _setStep('vto', 'active', 'YouCam AI Clothes VTO generating try-on image...');
-      // Real call
       let result;
       try {
-        const res = await fetch('/api/chat', {
+        const payload = {
+          brand_or_key: brand,
+          body_photo_url: 'http://localhost:5001/demo-assets/aurora-demo-body.png'
+        };
+        if (typeof _capturedDataUrl === 'string' && _capturedDataUrl.startsWith('data:')) {
+          payload.selfie_data_url = _capturedDataUrl;
+        } else {
+          payload.selfie_url = selfieUrl;
+        }
+
+        const res = await fetch('/api/style', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ message: 'style me', brand_or_key: brand })
+          body: JSON.stringify(payload)
         });
         result = await res.json();
       } catch(e) { result = {}; }
 
-      _setStep('vto', 'done', `✓ fit_confidence=0.91 · vto_category=dress`);
+      if (result.error) {
+        _setStep('skin', 'error', result.error);
+        _setStep('vto', 'error', 'The pipeline did not produce a try-on.');
+        return;
+      }
+
+      const garment = result.garment || {};
+      const match = result.color_match || {};
+      const integration = result.integration || {};
+      const confidence = typeof result.fit_confidence === 'number'
+        ? result.fit_confidence.toFixed(2)
+        : 'not reported';
+
+      _setStep('skin', 'done', result.skin_analyzed
+        ? `✓ ${match.palette || 'palette derived'} · colour evidence recorded`
+        : 'Continued without a usable face profile');
+      _setStep('guard', 'done', '✓ Tenant catalogue and inclusivity policy applied');
+      _setStep('llm', 'done', `✓ Selected: ${garment.sku || 'eligible garment'}`);
+      _setStep('vto', 'done',
+        `✓ ${integration.provider || 'provider'} · ${integration.mode || 'unknown mode'} · confidence=${confidence}`);
 
       const status = result.status || 'delivered';
       if (status === 'pending_hitl') {
-        _setStep('hitl', 'error', '⚠ Escalated to human stylist — fit_confidence < 0.80 or luxury item');
+        _setStep('hitl', 'error', '⚠ Escalated to human stylist — low workflow confidence or luxury policy');
         document.getElementById('fallbackPill').style.display = 'inline-flex';
       } else {
         _setStep('hitl', 'done', '✓ Delivered directly — no stylist review needed');
@@ -985,11 +1035,11 @@
       if (result.vto_image_url) {
         document.getElementById('cameraVtoImg').src = result.vto_image_url;
       }
-      const garment = result.garment || {};
       document.getElementById('cameraResultText').innerHTML =
-        `<b>Garment:</b> ${garment.name || 'Coral Summer Dress'} <code>${garment.sku || 'ZARA-DRS-01'}</code><br>` +
+        `<b>Garment:</b> ${garment.name || 'Espresso Velvet Tuxedo'} <code>${garment.sku || 'TUX-AUTUMN-03'}</code><br>` +
         `<b>Status:</b> <span style="color: ${status === 'delivered' ? '#10b981' : '#f59e0b'}">${status}</span><br>` +
-        `<b>Rationale:</b> <span style="color: var(--text-muted)">${result.response || 'Warm-autumn colour match delivers biological harmony.'}</span>`;
+        `<b>Mode:</b> ${integration.mode || 'unknown'} · ${integration.provider || 'provider not reported'}<br>` +
+        `<b>Rationale:</b> <span style="color: var(--text-muted)">${result.rationale || 'Measured colour compatibility and retailer policy determined the result.'}</span>`;
       document.getElementById('cameraResultCard').style.display = 'block';
     }
 
@@ -1004,24 +1054,24 @@
 
       _setStep('guard', 'active', 'Filtering catalog...');
       await _sleep(600);
-      _setStep('guard', 'done', '✓ 1 garment passes (Midnight Blue Wool Coat — outerwear_luxury)');
+      _setStep('guard', 'done', '✓ Men’s luxury formalwear catalog filtered');
 
-      _setStep('llm', 'active', 'Qwen selecting SKU...');
+      _setStep('llm', 'active', 'Policy-aware ranking selecting a SKU...');
       await _sleep(1100);
-      _setStep('llm', 'done', '✓ Selected: VLT-COAT-01 (only candidate — deterministic fallback also returns this)');
+      _setStep('llm', 'done', '✓ Selected: VLT-FORMAL-01');
       document.getElementById('fallbackPill').style.display = 'inline-flex';
 
       _setStep('vto', 'active', 'YouCam VTO generating try-on...');
       await _sleep(1000);
-      _setStep('vto', 'done', '✓ fit_confidence=0.79 — below 0.80 threshold');
+      _setStep('vto', 'done', '✓ workflow_confidence=0.79 — below review threshold');
 
       _setStep('hitl', 'error', '⚠ ESCALATED — luxury outerwear always routes to human stylist → status: pending_hitl');
 
       document.getElementById('cameraResultText').innerHTML =
-        `<b>Garment:</b> Midnight Blue Wool Coat <code>VLT-COAT-01</code><br>` +
+        `<b>Garment:</b> Midnight Slate Luxury Dinner Suit <code>VLT-FORMAL-01</code><br>` +
         `<b>Status:</b> <span style="color: #f59e0b">pending_hitl</span><br>` +
         `<b>Why:</b> <span style="color: var(--text-muted)">luxury outerwear rule — a human stylist approves or rejects in the Mission Control dashboard before delivery.</span>`;
-      document.getElementById('cameraVtoImg').src = 'https://images.unsplash.com/photo-1539533018447-63fcce2678e3?w=600&q=80';
+      document.getElementById('cameraVtoImg').src = 'http://localhost:5001/tuxedos/espresso-velvet.png';
       document.getElementById('cameraResultCard').style.display = 'block';
 
       currentBrand = prevBrand;

@@ -89,6 +89,19 @@ RSpec.describe "Virtual try-on routing" do
         expect(payload_for(category)).to include(:gender), "#{category} must send gender"
       end
     end
+
+    it "preserves explicit male gender for the judged footwear demo" do
+      client = YouCam::RealClient.allocate
+      payload = client.send(
+        :vto_payload,
+        YouCam.vto_config("shoes"),
+        "https://e.com/male-body.png",
+        "https://e.com/oxford-shoes.png",
+        "male"
+      )
+
+      expect(payload).to include(gender: "male")
+    end
   end
 
   describe "jewellery — the 2d-vto envelope" do

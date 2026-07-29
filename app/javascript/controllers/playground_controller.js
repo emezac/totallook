@@ -92,7 +92,8 @@ export default class extends Controller {
     const g = data.garment || {}
     this.metaNameTarget.textContent = [g.name, g.sku].filter(Boolean).join(" · ")
     if (this.hasEngineTarget) {
-      this.engineTarget.textContent = `${data.provider || "Perfect Corp"} · ${data.feature || "cloth-v3"} · generated output`
+      const mode = data.integration?.mode || "unknown"
+      this.engineTarget.textContent = `${data.provider || "Perfect Corp YouCam API"} · ${data.feature || "cloth-v3"} · ${mode}`
     }
     const fit = typeof data.fit_confidence === "number" ? data.fit_confidence : null
     if (fit !== null) {

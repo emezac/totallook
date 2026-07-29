@@ -81,7 +81,7 @@ Adicionalmente, datos del sector de logística inversa (como los reportados por 
 
 Para superar la inercia tecnológica y la aversión al riesgo de las marcas departamentales y cadenas de venta minorista en Latinoamérica, TotalLook adopta un plan de *go-to-market* (GTM) basado en un modelo de conversión progresiva en dos fases:
 
-* **Fase 1: Piloto Gratuito de Demostración de ROI (30 a 60 Días)**: TotalLook invita a tiendas departamentales insignia (tales como Liverpool y El Palacio de Hierro) y a marcas de moda regionales (como Zara o firmas locales relevantes) a integrar el motor en una categoría limitada de su catálogo (ej. 50 a 100 SKUs de alta rotación) sin costo inicial. La integración se completa en dos peticiones API gracias a la arquitectura A2A. Durante el piloto, se establecen grupos de control A/B para medir exactamente el incremento en la tasa de conversión de compra y la reducción porcentual en las solicitudes de devolución.  
+* **Fase 1: Piloto Gratuito de Demostración de ROI (30 a 60 Días)**: TotalLook invita a tiendas departamentales y marcas de moda regionales a integrar el motor en una categoría limitada de su catálogo (ej. 50 a 100 SKUs de alta rotación) sin costo inicial. La integración se completa en dos peticiones API gracias a la arquitectura A2A. Durante el piloto, se establecen grupos de control A/B para medir exactamente el incremento en la tasa de conversión de compra y la reducción porcentual en las solicitudes de devolución.  
 * **Fase 2: Conversión a Suscripción B2B Recurrente**: Una vez auditado el retorno de inversión (demostrando que la reducción en costos de devolución supera con creces el costo del software), la marca migra a un contrato de suscripción SaaS escalonado. El esquema tarifario combina un cargo base mensual por mantenimiento de infraestructura y memoria vectorial, junto con una cuota variable basada en el volumen de peticiones API de recomendación y *try-on* ejecutadas.
 
 ### **Proposición de Valor Financiero para Grandes Cadenas**
@@ -130,7 +130,7 @@ A continuación se presentan los textos exactos, estructuras de datos y directri
   * **25% a 46% Tasa de Devolución**: 1 de cada 3 prendas compradas en línea es devuelta4. La causa \#1 en México es *"La talla/dimensión no me quedó"*12.  
   * **$250 \- $350 MXN por Paquete**: Costo directo de logística inversa que devora entre el 20% y el 40% del margen bruto de la prenda4.  
 * **Plan de Entrada al Mercado (GTM)**:  
-  * **Piloto Gratuito de Demostración**: Invitación a cadenas regionales (Liverpool, Palacio de Hierro, Zara) para probar el motor en 50-100 SKUs demostrando reducción A/B en devoluciones.  
+  * **Piloto Gratuito de Demostración**: Invitación a cadenas y marcas regionales para probar el motor en 50-100 SKUs demostrando reducción A/B en devoluciones.  
   * **Conversión a SaaS B2B**: Modelo de suscripción recurrente con tarifa fija mensual más variable por volumen de peticiones API.
 
 ## **Conclusiones Estratégicas y Recomendaciones para la Ronda Pre-Seed**

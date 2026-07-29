@@ -17,7 +17,7 @@ import json
 
 import httpx
 
-TOTALLOOK_URL = os.getenv("TOTALLOOK_URL", "http://localhost:5000").rstrip("/")
+TOTALLOOK_URL = os.getenv("TOTALLOOK_URL", "http://localhost:5001").rstrip("/")
 
 # A browser-like UA — the Rails app gates some routes with `allow_browser :modern`.
 _UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 " \
@@ -28,24 +28,27 @@ _UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 " \
 # Demo roster — the two seeded tenants (see db/seeds.rb)
 # ─────────────────────────────────────────────────────────────────────────────
 BRANDS = {
-    "zara": {
-        "name": "Zara Chic",
-        "slug": "zara-chic",
-        "a2a_key": "key_zara_demo_123",
-        "consumer_ref": "client_sofia_101",
-        "consumer_note": "Sofia — adaptive needs = true, bust 92cm. Exercises the "
+    "aurora": {
+        "name": "Aurora Atelier",
+        "slug": "aurora-atelier",
+        "a2a_key": "key_aurora_demo_123",
+        "consumer_ref": "client_mateo_101",
+        "consumer_note": "Mateo — men's formalwear, adaptive needs = true, chest 100cm. Exercises the "
                          "InclusivityGuard adaptive filter.",
-        "catalog": ["Coral Summer Dress (adaptive)", "Warm Brown Leather Jacket"],
+        "catalog": ["Obsidian Tuxedo", "Warm Ivory Dinner Jacket",
+                    "Espresso Velvet Tuxedo", "Slate Blue Dinner Suit"],
+        "collection": "mens_tuxedos",
         "hitl_expected": "sometimes (if VTO fit confidence < 0.8)",
     },
     "velvet": {
         "name": "Velvet & Co",
         "slug": "velvet-co",
         "a2a_key": "key_velvet_demo_456",
-        "consumer_ref": "client_elena_202",
-        "consumer_note": "Elena — slim fit, bust 88cm.",
-        "catalog": ["Midnight Blue Wool Coat (outerwear_luxury)"],
-        "hitl_expected": "ALWAYS — the coat is 'outerwear_luxury', which always "
+        "consumer_ref": "client_marcus_202",
+        "consumer_note": "Marcus — men's luxury formalwear, slim fit, chest 102cm.",
+        "catalog": ["Midnight Slate Dinner Suit", "Espresso Velvet Luxury Tuxedo"],
+        "collection": "",
+        "hitl_expected": "ALWAYS — 'outerwear_luxury' always "
                          "escalates to a human stylist review (status → pending_hitl).",
     },
 }
@@ -58,14 +61,12 @@ BRANDS = {
 #     so the demo always succeeds — recommended for live runs.
 # ─────────────────────────────────────────────────────────────────────────────
 SELFIE_PRESETS = {
-    "woman_frontal": "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=1000&q=80",
-    "man_frontal":   "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=1000&q=80",
-    "woman_warm":    "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=1000&q=80",
+    "man_frontal": f"{TOTALLOOK_URL}/demo-assets/aurora-demo-face.jpg",
 }
 
 BODY_PRESETS = {
-    "full_body_studio": "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&q=80",
-    "full_body_street": "https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=800&q=80",
+    "full_body_studio": f"{TOTALLOOK_URL}/demo-assets/aurora-demo-body.png",
+    "full_body_street": f"{TOTALLOOK_URL}/demo-assets/aurora-demo-body.png",
 }
 
 
@@ -87,7 +88,7 @@ def _post(path: str, a2a_key: str, body: dict | None = None) -> tuple[int, dict]
         resp = httpx.post(url, headers=_headers(a2a_key), json=body or {}, timeout=180)
     except httpx.ConnectError:
         return 0, {"error": f"Cannot reach TotalLook at {url}. Is the Rails app running "
-                            f"on {TOTALLOOK_URL}? (bin/rails server -p 5000)"}
+                            f"on {TOTALLOOK_URL}? (bin/rails server -p 5001)"}
     ctype = resp.headers.get("content-type", "")
     if "application/json" in ctype:
         try:
@@ -124,7 +125,7 @@ def check_backend_health() -> dict:
         resp = httpx.get(url, headers={"User-Agent": _UA}, timeout=8)
     except httpx.ConnectError:
         return {"status": "unreachable", "backend_url": TOTALLOOK_URL,
-                "hint": "Start it with `bin/rails server -p 5000`."}
+                "hint": "Start it with `bin/rails server -p 5001`."}
     healthy = resp.status_code < 500
     return {
         "status": "healthy" if healthy else "unhealthy",
@@ -143,7 +144,7 @@ def list_brands() -> dict:
 
 
 def _resolve_key(brand_or_key: str) -> str:
-    """A known brand alias ('zara'/'velvet') → its seeded key; otherwise treat
+    """A known brand alias ('aurora'/'velvet') → its seeded key; otherwise treat
     the value as a literal a2a_key (e.g. one returned by onboard_store)."""
     b = BRANDS.get(brand_or_key)
     return b["a2a_key"] if b else brand_or_key
@@ -181,7 +182,7 @@ def register_garment(
     """Add (or update) a garment in a store's catalog via POST /api/v1/a2a/garments.
 
     Args:
-        brand_or_key: 'zara'/'velvet' or an a2a_key from onboard_store.
+        brand_or_key: 'aurora'/'velvet' or an a2a_key from onboard_store.
         sku: Unique SKU within the store, e.g. 'AUR-DRESS-01'.
         name: Human-readable garment name.
         category: e.g. 'dress', 'top', 'outerwear_luxury'.
@@ -196,12 +197,13 @@ def register_garment(
 
 
 def tryon(
-    brand_or_key: str = "zara",
+    brand_or_key: str = "aurora",
     body_preset: str = "full_body_studio",
     garment_sku: str = "",
     garment_image_url: str = "",
     body_photo_url: str = "",
     consumer_ref: str = "",
+    gender: str = "",
 ) -> dict:
     """Face-LESS virtual try-on via POST /api/v1/a2a/tryon — the store's main
     entry point. Needs only a garment (by catalog SKU or public image URL) and a
@@ -209,7 +211,7 @@ def tryon(
     quality — ideal for retail at scale.
 
     Args:
-        brand_or_key: 'zara'/'velvet' or an a2a_key from onboard_store.
+        brand_or_key: 'aurora'/'velvet' or an a2a_key from onboard_store.
         body_preset: full_body_studio / full_body_street (used if body_photo_url blank).
         garment_sku: SKU from the store's catalog (preferred).
         garment_image_url: OR a public garment image URL (ad-hoc, no catalog needed).
@@ -224,6 +226,8 @@ def tryon(
         payload["garment_image_url"] = garment_image_url
     if consumer_ref:
         payload["consumer_ref"] = consumer_ref
+    if gender:
+        payload["gender"] = gender
 
     code, data = _post("/api/v1/a2a/tryon", _resolve_key(brand_or_key), payload)
     if code != 200:
@@ -237,18 +241,18 @@ def tryon(
     }
 
 
-def discover_agents(brand: str = "zara") -> dict:
+def discover_agents(brand: str = "aurora") -> dict:
     """Discover a brand's agents via the A2A protocol (POST /api/v1/a2a/agent_cards).
 
     Demonstrates multi-tenant discovery: each brand's X-A2A-Key returns only that
     account's agents and identity.
 
     Args:
-        brand: 'zara' (Zara Chic) or 'velvet' (Velvet & Co).
+        brand: 'aurora' (Aurora Atelier) or 'velvet' (Velvet & Co).
     """
     b = BRANDS.get(brand)
     if not b:
-        return {"error": f"Unknown brand '{brand}'. Use 'zara' or 'velvet'."}
+        return {"error": f"Unknown brand '{brand}'. Use 'aurora' or 'velvet'."}
     code, data = _post("/api/v1/a2a/agent_cards", b["a2a_key"])
     if code != 200:
         return {"brand": brand, "http_code": code, **data}
@@ -261,9 +265,9 @@ def discover_agents(brand: str = "zara") -> dict:
 
 
 def style_consumer(
-    brand: str = "zara",
+    brand: str = "aurora",
     consumer_ref: str = "",
-    selfie_preset: str = "woman_frontal",
+    selfie_preset: str = "man_frontal",
     body_preset: str = "full_body_studio",
     selfie_url: str = "",
     body_photo_url: str = "",
@@ -281,26 +285,29 @@ def style_consumer(
                                  status 'pending_hitl'
 
     Args:
-        brand: 'zara' or 'velvet' (selects the A2A key + default consumer).
+        brand: 'aurora' or 'velvet' (selects the A2A key + default consumer).
         consumer_ref: Override the consumer external ref. Blank = brand default.
-        selfie_preset: One of woman_frontal / man_frontal / woman_warm.
+        selfie_preset: The project-owned man_frontal preset.
         body_preset: One of full_body_studio / full_body_street.
         selfie_url: Explicit selfie URL (overrides selfie_preset).
         body_photo_url: Explicit body photo URL (overrides body_preset).
     """
     b = BRANDS.get(brand)
     if not b:
-        return {"error": f"Unknown brand '{brand}'. Use 'zara' or 'velvet'."}
+        return {"error": f"Unknown brand '{brand}'. Use 'aurora' or 'velvet'."}
 
     ref = consumer_ref or b["consumer_ref"]
-    selfie = selfie_url or SELFIE_PRESETS.get(selfie_preset) or SELFIE_PRESETS["woman_frontal"]
+    selfie = selfie_url or SELFIE_PRESETS.get(selfie_preset) or SELFIE_PRESETS["man_frontal"]
     body = body_photo_url or BODY_PRESETS.get(body_preset) or BODY_PRESETS["full_body_studio"]
 
-    code, data = _post("/api/v1/a2a/invoke", b["a2a_key"], {
+    payload = {
         "consumer_ref": ref,
         "selfie_url": selfie,
         "body_photo_url": body,
-    })
+    }
+    if b.get("collection"):
+        payload["collection"] = b["collection"]
+    code, data = _post("/api/v1/a2a/invoke", b["a2a_key"], payload)
 
     if code != 200:
         return {"brand": brand, "consumer_ref": ref, "http_code": code, **data}
@@ -321,17 +328,17 @@ def style_consumer(
 
 def run_full_showcase() -> dict:
     """Run the complete end-to-end demo across BOTH tenants and return an
-    aggregated result: health → discovery (both brands) → style Sofia @ Zara →
-    style Elena @ Velvet (which always triggers a HITL stylist review)."""
+    aggregated result: health → discovery (both brands) → style Mateo @ Aurora →
+    style Marcus @ Velvet (which always triggers a HITL stylist review)."""
     out = {"steps": []}
 
     out["steps"].append({"1_health": check_backend_health()})
-    out["steps"].append({"2_discover_zara": discover_agents("zara")})
+    out["steps"].append({"2_discover_aurora": discover_agents("aurora")})
     out["steps"].append({"3_discover_velvet": discover_agents("velvet")})
-    out["steps"].append({"4_style_sofia_zara": style_consumer(
-        brand="zara", selfie_preset="woman_frontal", body_preset="full_body_studio")})
-    out["steps"].append({"5_style_elena_velvet_hitl": style_consumer(
-        brand="velvet", selfie_preset="woman_warm", body_preset="full_body_street")})
+    out["steps"].append({"4_style_mateo_aurora": style_consumer(
+        brand="aurora", selfie_preset="man_frontal", body_preset="full_body_studio")})
+    out["steps"].append({"5_style_marcus_velvet_hitl": style_consumer(
+        brand="velvet", selfie_preset="man_frontal", body_preset="full_body_street")})
 
     # ── New-store journey: onboard → catalog → FACE-LESS try-on ──────────────
     onboarding = onboard_store("Aurora Boutique (demo)")
@@ -339,17 +346,17 @@ def run_full_showcase() -> dict:
     new_key = onboarding.get("a2a_key")
     if new_key:
         out["steps"].append({"7_register_garment": register_garment(
-            new_key, sku="AUR-DRESS-01", name="Sunset Wrap Dress", category="dress",
-            image_url="https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?w=800",
-            primary_color_hex="#FF7F50", adaptive_friendly=True)})
+            new_key, sku="TUX-DEMO-01", name="Obsidian Demo Tuxedo", category="cloth",
+            image_url=f"{TOTALLOOK_URL}/tuxedos/obsidian-black.png",
+            primary_color_hex="#111214", adaptive_friendly=True)})
         out["steps"].append({"8_faceless_tryon": tryon(
-            new_key, garment_sku="AUR-DRESS-01", body_preset="full_body_studio",
+            new_key, garment_sku="TUX-DEMO-01", body_preset="full_body_studio",
             consumer_ref="aurora_shopper_1")})
 
     # Compact takeaways for the agent to narrate.
-    velvet = out["steps"][4]["5_style_elena_velvet_hitl"]
+    velvet = out["steps"][4]["5_style_marcus_velvet_hitl"]
     out["summary"] = {
-        "tenants_exercised": ["Zara Chic", "Velvet & Co"],
+        "tenants_exercised": ["Aurora Atelier", "Velvet & Co"],
         "capabilities_shown": [
             "Self-service store onboarding (issues an A2A key)",
             "Store catalog registration",

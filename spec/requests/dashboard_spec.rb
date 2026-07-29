@@ -8,7 +8,7 @@ require "rails_helper"
 # coincidence: the landing page publishes a demo tenant's a2a_key, so the
 # string it looked for happened to be on the page it was not meant to be on.
 RSpec.describe "Mission Control Dashboard", type: :request do
-  let!(:account) { Account.create!(name: "Zara Chic", slug: "zara-chic", a2a_key: "key_zara_demo") }
+  let!(:account) { Account.create!(name: "Aurora Atelier", slug: "aurora-atelier", a2a_key: "key_aurora_demo") }
 
   it "renders" do
     get hub_path
@@ -18,7 +18,7 @@ RSpec.describe "Mission Control Dashboard", type: :request do
 
   it "shows the tenant it is scoped to" do
     get hub_path
-    expect(response.body).to include("Zara Chic")
+    expect(response.body).to include("Aurora Atelier")
   end
 
   it "filters to the account passed in" do
@@ -40,7 +40,7 @@ RSpec.describe "Mission Control Dashboard", type: :request do
     get hub_path(account_id: 0)
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include("Zara Chic")
+    expect(response.body).to include("Aurora Atelier")
   end
 end
 

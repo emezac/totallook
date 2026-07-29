@@ -20,8 +20,8 @@ RED = "\033[91m"
 BOLD = "\033[1m"
 RESET = "\033[0m"
 
-DEFAULT_BASE_URL = os.getenv("TOTALLOOK_URL", "http://localhost:5000")
-DEFAULT_A2A_KEY  = os.getenv("A2A_KEY", "key_zara_demo_123")
+DEFAULT_BASE_URL = os.getenv("TOTALLOOK_URL", "http://localhost:5001")
+DEFAULT_A2A_KEY  = os.getenv("A2A_KEY", "key_aurora_demo_123")
 
 @dataclass
 class AgentCard:
@@ -91,7 +91,8 @@ class A2AGoogleADKClient:
 
         return cards
 
-    def invoke_total_look(self, consumer_ref: str, selfie_url: str, body_photo_url: str) -> TotalLookResult:
+    def invoke_total_look(self, consumer_ref: str, selfie_url: str, body_photo_url: str,
+                          collection: str = "mens_tuxedos") -> TotalLookResult:
         """
         Invokes TotalLookCoordinatorAgent via POST /api/v1/a2a/invoke
         """
@@ -99,7 +100,8 @@ class A2AGoogleADKClient:
         payload = {
             "consumer_ref": consumer_ref,
             "selfie_url": selfie_url,
-            "body_photo_url": body_photo_url
+            "body_photo_url": body_photo_url,
+            "collection": collection,
         }
 
         res = self._post("/api/v1/a2a/invoke", payload)
@@ -113,7 +115,7 @@ class A2AGoogleADKClient:
 
 def main():
     print(f"{BOLD}{CYAN}======================================================={RESET}")
-    print(f"{BOLD}{CYAN} 👗 GOOGLE ADK — A2A PROTOCOL PYTHON CLIENT{RESET}")
+    print(f"{BOLD}{CYAN} 👗 INDEPENDENT A2A PROTOCOL PYTHON CLIENT{RESET}")
     print(f"{BOLD}{CYAN} TotalLook Engine Remote Agent Invocation{RESET}")
     print(f"{BOLD}{CYAN}======================================================={RESET}\n")
 
@@ -124,9 +126,9 @@ def main():
 
     # Step 2: Invoke Agentic Pipeline
     result = client.invoke_total_look(
-        consumer_ref="client_sofia_101",
-        selfie_url="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800",
-        body_photo_url="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800"
+        consumer_ref="client_mateo_101",
+        selfie_url=f"{DEFAULT_BASE_URL}/demo-assets/aurora-demo-face.jpg",
+        body_photo_url=f"{DEFAULT_BASE_URL}/demo-assets/aurora-demo-body.png"
     )
 
     # Step 3: Present Structured Result

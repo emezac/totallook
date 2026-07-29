@@ -8,6 +8,8 @@
 # pipeline can then react differently: a rejection on an attested capture is an
 # anomaly worth surfacing, while a rejection on a raw URL is routine.
 class SkinCapture < ApplicationRecord
+  IMAGE_RETENTION = ENV.fetch("SENSITIVE_IMAGE_RETENTION_HOURS", "24").to_i.hours
+
   belongs_to :account
   belongs_to :consumer, optional: true
   has_many :skin_profiles, dependent: :nullify
@@ -23,6 +25,7 @@ class SkinCapture < ApplicationRecord
   validates :source, inclusion: { in: SOURCES }
   validates :status, inclusion: { in: STATUSES }
   validate  :image_present
+  after_create_commit :schedule_image_purge, if: -> { image.attached? }
 
   def image_present
     return if image_url.present? || image.attached?
@@ -62,5 +65,11 @@ class SkinCapture < ApplicationRecord
   def mark_failed!(reason:, strictness: nil)
     update!(status: "failed", failure_reason: reason.to_s,
             failure_strictness: strictness)
+  end
+
+  private
+
+  def schedule_image_purge
+    SensitiveImagePurgeJob.set(wait: IMAGE_RETENTION).perform_later(self.class.name, id)
   end
 end

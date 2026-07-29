@@ -4,8 +4,8 @@ require "net/http"
 require "json"
 require "uri"
 
-BASE_URL = ENV.fetch("TOTALLOOK_URL", "http://localhost:5000")
-A2A_KEY  = ENV.fetch("A2A_KEY", "key_zara_demo_123")
+BASE_URL = ENV.fetch("TOTALLOOK_URL", "http://localhost:5001")
+A2A_KEY  = ENV.fetch("A2A_KEY", "key_aurora_demo_123")
 REPLAY   = ENV["TOTALLOOK_DEMO_REPLAY"] == "1"
 
 def print_banner(title)
@@ -56,7 +56,7 @@ print_banner(REPLAY ? "1. Replaying Agent Card Discovery" : "1. Discovering Remo
 
 puts "📡 Sending request to POST /api/v1/a2a/agent_cards with X-A2A-Key: #{A2A_KEY}..."
 cards_res = if REPLAY
-  { "account" => { "name" => "Zara Chic" },
+  { "account" => { "name" => "Aurora Atelier" },
     "agents" => [
       { "name" => "Skin Diagnostic Agent", "id" => "skin_diagnostic", "input" => ["selfie_url"] },
       { "name" => "Styling VTO Agent", "id" => "styling_vto", "input" => ["garment_sku", "body_photo_url"] },
@@ -78,9 +78,10 @@ end
 print_banner(REPLAY ? "2. Replaying TotalLookCoordinatorAgent via A2A" : "2. Invoking TotalLookCoordinatorAgent via A2A")
 
 payload = {
-  consumer_ref: "client_sofia_101",
-  selfie_url: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800",
-  body_photo_url: "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800"
+  consumer_ref: "client_mateo_101",
+  selfie_url: "#{BASE_URL}/demo-assets/aurora-demo-face.jpg",
+  body_photo_url: "#{BASE_URL}/demo-assets/aurora-demo-body.png",
+  collection: "mens_tuxedos"
 }
 
 puts "🚀 Invoking POST /api/v1/a2a/invoke..."

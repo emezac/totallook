@@ -5,7 +5,11 @@ class InclusivityGuardAgent
     scope = garments
 
     if consumer.adaptive_needs
-      scope = scope.where(adaptive_friendly: true)
+      # Flow inputs are materialised before crossing Agentkit's persistence
+      # boundary, so this method can receive either an ActiveRecord relation or
+      # an Array of garments. Enumerable filtering preserves the same policy
+      # for both without assuming a database-backed scope.
+      scope = scope.select(&:adaptive_friendly?)
     end
 
     # Never rely on nominal sizes — filter by body measurements

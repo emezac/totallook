@@ -40,6 +40,19 @@ RSpec.describe InclusivityGuardAgent do
     expect(result).not_to include(standard_dress)
   end
 
+  it "aplica la misma política cuando Agentkit materializa el catálogo como Array" do
+    consumer = Consumer.create!(
+      account: account,
+      external_ref: "client_materialized",
+      adaptive_needs: true,
+      body_measurements: { "bust" => 90 }
+    )
+
+    result = described_class.filter(account.garments.to_a, consumer)
+
+    expect(result).to eq([adaptive_dress])
+  end
+
   it "filtra prendas fuera del rango de medidas corporales" do
     consumer = Consumer.create!(
       account: account,

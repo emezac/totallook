@@ -6,7 +6,7 @@
 class StorefrontController < ApplicationController
   layout "storefront"
 
-  DEMO_SLUG = ENV.fetch("PLAYGROUND_DEMO_SLUG", "zara-chic")
+  DEMO_SLUG = ENV.fetch("PLAYGROUND_DEMO_SLUG", "aurora-atelier")
 
   def index
     @store = safe { Account.find_by(slug: DEMO_SLUG) }
@@ -25,6 +25,8 @@ class StorefrontController < ApplicationController
     end
     @consumer_ref = "demo_session_#{SecureRandom.hex(8)}"
     @youcam_mode = ENV.fetch("YOUCAM_MODE", "fake")
+    @demo_face_url = "#{request.base_url}/demo-assets/aurora-demo-face.jpg"
+    @demo_body_url = "#{request.base_url}/demo-assets/aurora-demo-body.png"
   end
 
   private

@@ -169,7 +169,7 @@ RSpec.describe YouCam::FaceQuality do
 end
 
 RSpec.describe SkinCapture do
-  let(:account) { Account.create!(name: "Zara Chic", slug: "zara-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}") }
+  let(:account) { Account.create!(name: "Aurora Atelier", slug: "aurora-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}") }
 
   it "only counts as attested when the SDK actually passed it" do
     attested = described_class.create!(account: account, source: "camera_kit", status: "validated",

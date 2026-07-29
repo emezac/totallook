@@ -24,7 +24,7 @@ One A2A endpoint drives TotalLook's whole agentic pipeline:
 | **Self-service store onboarding** | `onboard_store(name)` → issues an A2A key (`POST /a2a/register`) |
 | **Catalog registration** | `register_garment(key, sku, …)` (`POST /a2a/garments`) |
 | **Face-LESS virtual try-on** | `tryon(key, garment_sku \| garment_image_url, …)` — no selfie needed (`POST /a2a/tryon`) |
-| **A2A multi-tenant discovery** | `discover_agents('zara' \| 'velvet')` — each brand key returns only its own agents |
+| **A2A multi-tenant discovery** | `discover_agents('aurora' \| 'velvet')` — each brand key returns only its own agents |
 | **Skin diagnostics** | YouCam facial color tones + skin analysis (`SkinDiagnosticAgent`) |
 | **Inclusive filtering** | body-measurement / adaptive-needs filter, not nominal sizes (`InclusivityGuardAgent`) |
 | **Qwen garment selection** | LLM picks the best SKU for the color profile |
@@ -35,9 +35,9 @@ One A2A endpoint drives TotalLook's whole agentic pipeline:
 
 ## Prerequisites
 
-1. **TotalLook Rails app running** (default `http://localhost:5000`):
+1. **TotalLook Rails app running** (default `http://localhost:5001`):
    ```bash
-   cd ../.. && bin/rails server -p 5000
+   cd ../.. && bin/rails server -p 5001
    ```
    For a **guaranteed live run**, set `YOUCAM_MODE=fake` in the app's `.env`
    (deterministic results, no YouCam credits). In `real` mode YouCam needs a
@@ -60,14 +60,14 @@ Then, in the ADK web chat, try:
 - `run the full demo` → end-to-end, incl. onboarding a brand-new store + face-less try-on
 - `onboard a store called Aurora Boutique, add a dress, and try it on` → the store journey
 - `discover the agents for Velvet` → A2A discovery
-- `style Sofia at Zara` / `style someone at Velvet` (Velvet always triggers HITL)
+- `style Sofia at Aurora` / `style someone at Velvet` (Velvet always triggers HITL)
 
 ## Demo tenants (from `db/seeds.rb`)
 
 | Brand | A2A key | Consumer | Note |
 |---|---|---|---|
-| **Zara Chic** | `key_zara_demo_123` | `client_sofia_101` | adaptive needs → exercises inclusive filter |
-| **Velvet & Co** | `key_velvet_demo_456` | `client_elena_202` | luxury coat → **always escalates to a human stylist** |
+| **Aurora Atelier** | `key_aurora_demo_123` | `client_mateo_101` | men's tuxedo collection + adaptive filter |
+| **Velvet & Co** | `key_velvet_demo_456` | `client_marcus_202` | men's luxury formalwear → **always escalates to a human stylist** |
 
 ## Files
 

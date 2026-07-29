@@ -5,7 +5,7 @@ require "rails_helper"
 # The three layers of defence against an unusable selfie, and — just as
 # important — the record of which one saved the request.
 RSpec.describe "Skin diagnosis capture quality" do
-  let(:account)  { Account.create!(name: "Zara Chic", slug: "zara-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}") }
+  let(:account)  { Account.create!(name: "Aurora Atelier", slug: "aurora-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}") }
   let(:consumer) { Consumer.create!(account: account, external_ref: "client_#{SecureRandom.hex(3)}") }
 
   def attested_capture
@@ -148,7 +148,7 @@ end
 # Running out of units stops every shopper, not one. It is an operator problem
 # and has to reach an operator.
 RSpec.describe "When the YouCam account cannot run" do
-  let(:account)  { Account.create!(name: "Zara Chic", slug: "zara-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}") }
+  let(:account)  { Account.create!(name: "Aurora Atelier", slug: "aurora-#{SecureRandom.hex(3)}", a2a_key: "k#{SecureRandom.hex(4)}") }
   let(:consumer) { Consumer.create!(account: account, external_ref: "client_#{SecureRandom.hex(3)}") }
 
   let(:credit_error) do

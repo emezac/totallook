@@ -22,6 +22,7 @@ class VTOResult < ApplicationRecord
   validates :try_on_image_url, presence: true
 
   RESULT_URL_TTL = 2.hours
+  IMAGE_RETENTION = ENV.fetch("SENSITIVE_IMAGE_RETENTION_HOURS", "24").to_i.hours
 
   # What a view or an API response should actually render.
   def displayable_image
@@ -39,6 +40,7 @@ class VTOResult < ApplicationRecord
 
     downloaded = URI.parse(try_on_image_url).open("rb", read_timeout: 30)
     image.attach(io: downloaded, filename: "vto-#{id}.jpg", content_type: "image/jpeg")
+    SensitiveImagePurgeJob.set(wait: IMAGE_RETENTION).perform_later(self.class.name, id)
     true
   rescue StandardError => e
     Rails.logger.warn("[VTOResult] could not store try-on image #{id}: #{e.class}: #{e.message}")

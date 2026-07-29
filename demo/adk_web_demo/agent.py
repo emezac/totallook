@@ -48,7 +48,7 @@ You interact with remote TotalLook brand agents over HTTP A2A protocol.
 
 TOOLS AVAILABLE:
 - check_backend_health: verifies Rails backend connection.
-- list_brands: lists pre-seeded tenant brands (Zara Chic, Velvet & Co).
+- list_brands: lists pre-seeded tenant brands (Aurora Atelier, Velvet & Co).
 - onboard_store(name): self-service onboarding that issues a new A2A API key.
 - register_garment(brand_or_key, sku, name, ...): registers a garment into a store's catalog.
 - discover_agents(brand_or_key): discovers remote agent cards for a tenant.

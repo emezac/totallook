@@ -120,7 +120,7 @@ Corrió sobre la base real: `UpgradeAgentkitToV2: migrated (0.3472s)`.
 36 examples, 1 failure
 ```
 
-El único fallo es `spec/requests/dashboard_spec.rb:8`, que espera "Zara Chic" en
+El único fallo es `spec/requests/dashboard_spec.rb:8`, que espera "Aurora Atelier" en
 la landing. **Verificado con `git stash` que también falla en `main`** — es
 anterior a esta migración, no una regresión.
 

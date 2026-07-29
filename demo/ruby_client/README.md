@@ -19,7 +19,7 @@ ruby demo/ruby_client/demo.rb
 ```
 
 Env:
-- `TOTALLOOK_URL` — backend base URL (default `http://localhost:5000`)
+- `TOTALLOOK_URL` — backend base URL (default `http://localhost:5001`)
 - `A2A_KEY` — optional; the demo self-onboards to get its own key
 
 ## What the demo shows
@@ -39,7 +39,7 @@ Env:
 ```ruby
 require_relative "total_look_client"
 
-client = TotalLook::Client.new(base_url: "http://localhost:5000")
+client = TotalLook::Client.new(base_url: "http://localhost:5001")
 client.register(name: "Aurora Atelier")          # sets client.a2a_key
 client.register_garment(sku: "AUR-DRS-01", category: "dress",
                         image_url: "https://…jpg", primary_color_hex: "#FF7F50")

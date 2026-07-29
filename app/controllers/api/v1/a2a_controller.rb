@@ -60,6 +60,7 @@ module Api
             }
           end,
           vto_categories: YouCam.supported_categories,
+          integration: integration_evidence,
           quota: QuotaGuard.usage(current_account),
           endpoints: a2a_endpoints
         }
@@ -116,16 +117,24 @@ module Api
 
         consumer = find_or_create_consumer
         vto = StylingVTOAgent.new(user: a2a_agent_user, account: current_account)
-                             .call(consumer, garment, body_photo_url: body_photo, category: params[:category])
+                             .call(
+                               consumer,
+                               garment,
+                               body_photo_url: body_photo,
+                               category: params[:category],
+                               gender: params[:gender]
+                             )
 
         render json: {
           status:         "delivered",
-          provider:       ENV.fetch("YOUCAM_MODE", "fake") == "real" ? "Perfect Corp" : "Perfect Corp simulator",
+          provider:       integration_evidence[:provider],
+          integration:    integration_evidence,
           feature:        YouCam.vto_config(params[:category].presence || garment.category)[:feature],
           garment:        garment.as_json(only: %i[sku name category primary_color_hex image_url]),
           vto_category:   vto.raw_youcam_response["category"],
           vto_image_url:  durable_vto_url(vto),
-          fit_confidence: vto.fit_confidence
+          fit_confidence: vto.fit_confidence,
+          confidence_notice: "TotalLook workflow heuristic; not a physical fit or size guarantee."
         }
       rescue YouCam::ApiError => e
         render json: { error: "Virtual try-on failed: #{e.message}" }, status: :unprocessable_entity
@@ -161,6 +170,8 @@ module Api
           fit_confidence: recommendation.vto_result&.fit_confidence,
           rationale:     recommendation.rationale,
           skin_analyzed: recommendation.skin_profile.present?,
+          integration: integration_evidence,
+          confidence_notice: "TotalLook workflow heuristic; not a physical fit or size guarantee.",
           color_match: color_match,
           recommendation_id: recommendation.id
         }
@@ -171,6 +182,18 @@ module Api
       end
 
       private
+
+      def integration_evidence
+        real = ENV.fetch("YOUCAM_MODE", "fake") == "real"
+        configured = !real || ENV["YOUCAM_API"].present? || ENV["YOUCAM_API_KEY"].present?
+        {
+          mode: real ? (configured ? "live" : "unconfigured") : "simulated",
+          configured: configured,
+          simulated: !real,
+          provider: real ? "Perfect Corp YouCam API" : "TotalLook deterministic simulator",
+          features: ["facial-color-tones", "skin-analysis", "cloth-v3"]
+        }
+      end
 
       # Partners cache and re-render what we hand them, so they must not get the
       # engine's pre-signed link — it dies two hours after the try-on. Serve our

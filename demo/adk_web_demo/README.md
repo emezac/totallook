@@ -5,20 +5,22 @@ An interactive, full-stack **Python Web application** for Google ADK and TotalLo
 Presents a modern glassmorphism web dashboard featuring:
 - **AI Stylist Chat Interface** powered by Google ADK (Qwen/Gemini).
 - **A2A Agent Explorer** showing remote agent cards discovered live over HTTP.
-- **Retail Virtual Try-On Playground** for face-less VTO.
+- **Retail Virtual Try-On Playground** for face-less VTO, with controlled men's
+  tuxedo (`cloth-v3`) and Oxford footwear (`shoes`, explicit `gender: male`)
+  presets.
 - **Self-Service Store Onboarding** issuing live A2A API keys.
 
 ---
 
 ## Prerequisites
 
-1. **TotalLook Rails Backend Running** (default `http://localhost:5000`):
+1. **TotalLook Rails Backend Running** (default `http://localhost:5001`):
    ```bash
-   bin/rails server -p 5000
+   bin/rails server -p 5001
    ```
 
 2. **Seeded Demo Data** (`bin/rails db:seed`):
-   - Zara Chic (`key_zara_demo_123`)
+   - Aurora Atelier (`key_aurora_demo_123`)
    - Velvet & Co (`key_velvet_demo_456`)
 
 ---
